@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { z } from "zod";
@@ -13,7 +14,9 @@ const projectSchema = z.object({
   deadline: z.string().optional().nullable(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   const projects = await prisma.project.findMany({
     include: { client: true },
     orderBy: { createdAt: 'desc' }
@@ -29,6 +32,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const validated = projectSchema.parse(body);

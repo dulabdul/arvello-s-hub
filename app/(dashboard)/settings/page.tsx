@@ -1,5 +1,6 @@
 import React from "react";
 import { Topbar } from "@/components/modules/Topbar";
+import { PublicProfileForm } from "@/components/modules/PublicProfileForm";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Database, ShieldCheck, CheckCircle2 } from "lucide-react";
 
@@ -34,27 +35,8 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        {/* Admin Single-User Profile */}
-        <Card>
-          <CardHeader
-            title="Profil Pengguna Single-User"
-            subtitle="Sesuai spesifikasi PRD §3 persona utama"
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-              <span className="text-slate-400 block mb-1">Nama Developer / Brand</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
-                Freelancer Hub IT
-              </span>
-            </div>
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-              <span className="text-slate-400 block mb-1">Email Utama</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
-                admin@freelancer.local
-              </span>
-            </div>
-          </div>
-        </Card>
+        {/* Public Portfolio Profile Editor */}
+        <PublicProfileForm />
 
         {/* Security & Backup */}
         <Card>

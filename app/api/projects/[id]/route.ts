@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { z } from "zod";
@@ -16,14 +17,19 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const body = await request.json();
     const validated = updateSchema.parse(body);
     
-    const updateData: any = { ...validated };
+    const updateData: Record<string, unknown> = { ...validated };
     if (validated.startDate) updateData.startDate = new Date(validated.startDate);
     if (validated.deadline) updateData.deadline = new Date(validated.deadline);
+    if (validated.status && validated.status !== "COMPLETED") {
+      updateData.isPublished = false;
+    }
     
     try {
       const updated = await prisma.project.update({
@@ -51,6 +57,8 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession(_request);
+  if (denied) return denied;
   const { id } = await params;
   try {
     await prisma.project.delete({ where: { id } });

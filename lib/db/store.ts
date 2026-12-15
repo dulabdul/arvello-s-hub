@@ -23,6 +23,13 @@ export interface ProjectData {
   value: number;
   startDate?: string | null;
   deadline?: string | null;
+  currency?: string;
+  isPublished?: boolean;
+  publicSummary?: string | null;
+  stack?: string[];
+  caseStudy?: string | null;
+  demoUrl?: string | null;
+  repoUrl?: string | null;
   createdAt: string;
 }
 
