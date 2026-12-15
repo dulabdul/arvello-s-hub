@@ -29,7 +29,7 @@ import {
 import { DnsManagerModal } from "@/components/modules/DnsManagerModal";
 import { RegistrarManagerModal } from "@/components/modules/RegistrarManagerModal";
 import { RegistrarSelectBadge } from "@/components/modules/RegistrarSelectBadge";
-import { RegistrarItem, DEFAULT_REGISTRARS } from "@/app/api/domains/registrars/route";
+import { RegistrarItem, DEFAULT_REGISTRARS } from "@/lib/constants/registrars";
 import { toast } from "sonner";
 
 interface DomainData {

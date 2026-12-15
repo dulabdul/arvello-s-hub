@@ -1,8 +1,11 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getCloudflareAuth } from "@/lib/services/cloudflare/api";
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     
@@ -46,6 +49,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 }
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const body = await req.json();

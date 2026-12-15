@@ -1,3 +1,5 @@
+import { requireSession } from "@/lib/auth";
+import { paymentFailure } from "@/lib/services/invoice/response";
 import { NextResponse } from "next/server";
 import { createTransaction } from "@/lib/services/finance/transactions";
 import { z } from "zod";
@@ -7,10 +9,14 @@ const transactionSchema = z.object({
   amount: z.number().positive(),
   category: z.string().min(1, "Kategori wajib diisi"),
   description: z.string().optional(),
-  date: z.string().transform((str) => new Date(str)),
+  date: z.string().pipe(z.coerce.date()),
+  currency: z.enum(["IDR", "USD"]).optional(),
+  invoiceId: z.never().optional(),
 });
 
 export async function POST(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const validated = transactionSchema.parse(body);
@@ -21,14 +27,11 @@ export async function POST(request: Request) {
       category: validated.category,
       description: validated.description,
       date: validated.date,
+      currency: validated.currency,
     });
 
     return NextResponse.json(transaction, { status: 201 });
-  } catch (error: unknown) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.errors[0].message }, { status: 400 });
-    }
-    console.error("Failed to create transaction:", error);
-    return NextResponse.json({ error: "Gagal mencatat transaksi" }, { status: 500 });
+  } catch (error) {
+    return paymentFailure(error);
   }
 }

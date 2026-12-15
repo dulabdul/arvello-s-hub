@@ -1,7 +1,10 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const setting = await prisma.setting.findUnique({ where: { key: "TX_CATEGORIES" } });
     const categories = setting 
@@ -15,6 +18,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const { categories } = await request.json();
     if (!Array.isArray(categories)) {

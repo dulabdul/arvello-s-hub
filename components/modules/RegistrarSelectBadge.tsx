@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check, Loader2, Tag, X } from "lucide-react";
-import { RegistrarItem } from "@/app/api/domains/registrars/route";
+import { RegistrarItem } from "@/lib/constants/registrars";
 
 interface RegistrarSelectBadgeProps {
   value?: string | null;

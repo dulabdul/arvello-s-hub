@@ -3,10 +3,9 @@
 import React, { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Plus, X, Loader2, Tag, Check, RefreshCw } from "lucide-react";
+import { Plus, X, Loader2, Check, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { RegistrarItem, DEFAULT_REGISTRARS } from "@/app/api/domains/registrars/route";
+import { RegistrarItem, DEFAULT_REGISTRARS } from "@/lib/constants/registrars";
 
 const PRESET_COLORS = [
   { label: "Oranye", hex: "#F38020" },
@@ -51,7 +50,7 @@ export function RegistrarManagerModal({
     }
 
     const newItem: RegistrarItem = {
-      id: `reg-${Date.now()}`,
+      id: `reg-${crypto.randomUUID()}`,
       name: trimmed,
       color: selectedColor,
     };

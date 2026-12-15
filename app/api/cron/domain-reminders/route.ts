@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
 import { Resend } from "resend";
 import { generateDomainExpiryDigestHtml } from "@/lib/email/domainExpiryTemplate";
-import { DEFAULT_REGISTRARS, RegistrarItem } from "@/app/api/domains/registrars/route";
+import { DEFAULT_REGISTRARS, RegistrarItem } from "@/lib/constants/registrars";
 
-const prisma = new PrismaClient();
+
 
 interface DomainAlertItem {
   id: string;
@@ -16,32 +16,13 @@ interface DomainAlertItem {
   threshold: number;
 }
 
-export async function GET(req: Request) {
-  return handleCronReminders(req);
-}
-
 export async function POST(req: Request) {
-  return handleCronReminders(req);
-}
+  const secret = process.env.CRON_SECRET;
+  if (!secret?.trim() || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-async function handleCronReminders(req: Request) {
   try {
-    // 1. Security Check: verify CRON_SECRET if configured
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret) {
-      const authHeader = req.headers.get("authorization");
-      const url = new URL(req.url);
-      const querySecret = url.searchParams.get("secret");
-      const token = authHeader?.replace(/^Bearer\s+/i, "") || querySecret;
-
-      if (token !== cronSecret) {
-        return NextResponse.json(
-          { error: "Unauthorized: Invalid or missing CRON_SECRET" },
-          { status: 401 }
-        );
-      }
-    }
-
     // 2. Fetch registrar color metadata
     const setting = await prisma.setting.findUnique({
       where: { key: "DOMAIN_REGISTRARS" },
@@ -200,11 +181,11 @@ async function handleCronReminders(req: Request) {
     });
 
     if (emailResponse.error) {
-      console.error("Resend API error:", emailResponse.error);
+
       return NextResponse.json(
         {
           success: false,
-          error: emailResponse.error.message || "Gagal mengirim email via Resend",
+          error: "Gagal mengirim email via Resend",
         },
         { status: 500 }
       );
@@ -242,12 +223,11 @@ async function handleCronReminders(req: Request) {
         upcoming: grouped.upcoming.length,
       },
     });
-  } catch (error: any) {
-    console.error("Error in domain-reminders cron:", error);
+  } catch {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Internal server error saat mengecek domain expired",
+        error: "Internal server error saat mengecek domain expired",
       },
       { status: 500 }
     );

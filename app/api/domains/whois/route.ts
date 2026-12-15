@@ -1,8 +1,11 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { lookupWhois } from "@/lib/services/whois";
 
 export async function POST(req: Request) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { domainId, domainName, batchAll } = body;

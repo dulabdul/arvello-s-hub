@@ -1,23 +1,12 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 
-export interface RegistrarItem {
-  id: string;
-  name: string;
-  color: string;
-}
+import { DEFAULT_REGISTRARS, RegistrarItem } from "@/lib/constants/registrars";
 
-export const DEFAULT_REGISTRARS: RegistrarItem[] = [
-  { id: "reg-1", name: "Cloudflare", color: "#F38020" },
-  { id: "reg-2", name: "Namecheap", color: "#DE3723" },
-  { id: "reg-3", name: "GoDaddy", color: "#00A4A6" },
-  { id: "reg-4", name: "RumahWeb", color: "#0066B3" },
-  { id: "reg-5", name: "Hostinger", color: "#673DE6" },
-  { id: "reg-6", name: "Niagahoster", color: "#0078FF" },
-  { id: "reg-7", name: "DomaiNesia", color: "#0B2545" },
-];
-
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const setting = await prisma.setting.findUnique({
       where: { key: "DOMAIN_REGISTRARS" },
@@ -35,6 +24,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const { registrars } = await request.json();
     if (!Array.isArray(registrars)) {

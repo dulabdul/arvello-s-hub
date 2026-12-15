@@ -1,8 +1,11 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getDnsRecords, createDnsRecord, deleteDnsRecord } from "@/lib/services/cloudflare/api";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const domain = await prisma.domain.findUnique({ where: { id } });
@@ -19,6 +22,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const domain = await prisma.domain.findUnique({ where: { id } });
@@ -37,6 +42,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 }
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const domain = await prisma.domain.findUnique({ where: { id } });

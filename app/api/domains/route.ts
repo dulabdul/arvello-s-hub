@@ -1,8 +1,11 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { createZone, getZone } from "@/lib/services/cloudflare/api";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const rawDomains = await prisma.domain.findMany({
       include: { project: { include: { client: true } } },
@@ -50,6 +53,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await requireSession(req);
+  if (denied) return denied;
   try {
     const body = await req.json();
     const { name, registrar, projectId, expiresAt } = body;

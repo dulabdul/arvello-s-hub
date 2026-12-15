@@ -1,9 +1,12 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { listZones } from "@/lib/services/cloudflare/api";
 import { DomainStatus } from "@prisma/client";
 
-export async function POST() {
+export async function POST(request: Request) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     // 1. Ambil zona dari Cloudflare
     const zones = await listZones();

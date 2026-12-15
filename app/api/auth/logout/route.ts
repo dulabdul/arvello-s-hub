@@ -1,9 +1,8 @@
-import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { NextResponse } from "next/server";
+import { cookieOptions, sessionCookie } from "@/lib/auth";
 
-export async function POST() {
-  const cookieStore = await cookies();
-  cookieStore.delete('fh_session');
-  
-  return NextResponse.json({ success: true, message: 'Logout berhasil' });
+export async function POST(request: Request) {
+  const response = NextResponse.json({ success: true, message: "Logout berhasil" });
+  response.cookies.set(sessionCookie, "", { ...cookieOptions(request), maxAge: 0 });
+  return response;
 }

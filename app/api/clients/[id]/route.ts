@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { z } from "zod";
@@ -14,6 +15,8 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
   try {
     const { id } = await params;
     const body = await request.json();
@@ -40,6 +43,8 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireSession(_request);
+  if (denied) return denied;
   const { id } = await params;
   try {
     await prisma.client.delete({ where: { id } });
