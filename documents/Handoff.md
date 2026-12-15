@@ -139,7 +139,10 @@ Pemilik meminta agar production tidak disentuh. Semua subagent dan server penguj
 - 09 · `5663d0d` · Lulus lokal (`tests/integration/delivery.test.ts`).
 - 10 · `045b165` · Lulus lokal (`tests/integration/invoice-mail.test.ts`); aktivasi pengingat eksternal & email penampung menunggu konfirmasi pemilik.
 - 11 · `b8d38a1` · Lulus lokal (`cloudflare.test.ts` 1/1, `domain-reminders.test.ts` 3/3); cutover pengirim lama dilakukan saat rilis.
-- Verifikasi penuh pada `b8d38a1` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck` (0 error), `lint` (0 error), `test` (10/10), `test:integration` (17/17), `build` (31/31), `test:e2e` (2/2) semua hijau.
-- Tujuan sesi berikut: lanjutkan Gelombang P1 mulai Paket 12 (Klien, tugas/milestone & histori pekerjaan: `app/api/projects/[id]/tasks/route.ts`, `app/api/projects/[id]/activities/route.ts`, `tests/e2e/projects.spec.ts`), kemudian Paket 13 (Portabilitas data), 14 (Alur lengkap & performa), 15 (UI/A11y/PWA), 16.03 (Observability), 17–18.
-- Tindakan pertama yang aman: pastikan DB lokal terisolasi `postgresql://fh_test:$(cat /tmp/fh-db.C6uYik/pass)@127.0.0.1:55784/fh_test` aktif (JANGAN pernah pakai `.env` repo/production), lalu mulai TDD untuk Paket 12.
+- 12 · `7356b88` · Lulus lokal (`tests/e2e/projects.spec.ts`).
+- 13 · `f22e712` · Lulus lokal (`tests/integration/export.test.ts`).
+- 14 · `cb8afd7` · Lulus lokal (`tests/e2e/lifecycle.spec.ts`, `tests/performance/dashboard.spec.ts` median 74ms / p95 131ms pada 500 proyek & 500 invoice).
+- Verifikasi penuh pada `cb8afd7` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck` (0 error), `lint` (0 error), `test` (10/10), `test:integration` (18/18), `build` (31/31), `test:e2e` (4/4), perf (1/1) semua hijau.
+- Tujuan sesi berikut: lanjutkan Gelombang P2 & Rilis mulai Paket 15 (Konsistensi UI, aksesibilitas & PWA — ikuti aturan antislop & RYUX di `AGENTS.md`), Paket 16.03 (`lib/observability.ts` & `tests/observability.test.ts`), Paket 17 (Selaraskan dokumentasi, README, Master, Phase 1–5, PRD, DEPLOYMENT), dan persiapan Paket 18 (Rilis & pembatalan).
+- Tindakan pertama yang aman: pastikan DB lokal terisolasi `postgresql://fh_test:$(cat /tmp/fh-db.C6uYik/pass)@127.0.0.1:55784/fh_test` aktif (JANGAN pernah pakai `.env` repo/production). Untuk Paket 15, tanyakan preferensi penerapan antislop (selama pengerjaan atau sesudah selesai) sesuai `AGENTS.md`.
 - 16 · Dump lokal di ~/Backups/freelancer-dashboard/20261216-003615-local-test/fh_test.dump. SHA-256 cocok. Restore ke cluster kedua melalui Unix socket berhasil. Jumlah baris 14 tabel cocok. Hanya 3 baris RateLimit dan 3 baris riwayat migrasi. Dump ini tidak memuat data bisnis production. Backup production belum diverifikasi.
