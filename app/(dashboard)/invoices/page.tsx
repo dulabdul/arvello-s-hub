@@ -38,6 +38,7 @@ function InvoicesContent() {
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [clients, setClients] = useState<ClientData[]>([]);
   const [projects, setProjects] = useState<ProjectData[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -58,12 +59,12 @@ function InvoicesContent() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [invoiceToDelete, setInvoiceToDelete] = useState<InvoiceData | null>(null);
 
-  const openCreateModal = (
+  const openCreateModal = React.useCallback((
+    projList: ProjectData[],
     defClientId?: string,
-    defProjectId?: string,
-    projList: ProjectData[] = projects
+    defProjectId?: string
   ) => {
-    const cId = defClientId || clients[0]?.id || "";
+    const cId = defClientId || "";
     const pList = projList.filter((p) => !cId || p.clientId === cId);
     const pId = defProjectId || pList[0]?.id || "";
 
@@ -92,7 +93,7 @@ function InvoicesContent() {
     setDiscount(0);
     setFormError("");
     setIsModalOpen(true);
-  };
+  }, []);
 
   const fetchData = React.useCallback(async () => {
     try {
@@ -112,20 +113,21 @@ function InvoicesContent() {
         projRes.json(),
       ]);
       
+      setLoadFailed(false);
       setInvoices(invData);
       setClients(clientData);
       setProjects(projData);
 
       // Auto-open modal if navigated with projectId query
       if (preselectedProjectId && preselectedClientId) {
-        openCreateModal(preselectedClientId, preselectedProjectId, projData);
+        openCreateModal(projData, preselectedClientId, preselectedProjectId);
       }
-    } catch (err) {
-      console.error("Failed to load invoices:", err);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [preselectedProjectId, preselectedClientId]);
+  }, [preselectedProjectId, preselectedClientId, openCreateModal]);
 
   useEffect(() => {
     fetchData();
@@ -228,17 +230,14 @@ function InvoicesContent() {
         throw new Error(err.error || "Gagal membuat invoice");
       }
 
+      const created: InvoiceData = await res.json();
+      setInvoices(previous => [created, ...previous]);
       toast.success("Invoice berhasil dibuat!");
       setIsModalOpen(false);
-      fetchData();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setFormError(err.message);
-        toast.error(err.message);
-      } else {
-        setFormError("Gagal menyimpan invoice");
-        toast.error("Gagal menyimpan invoice");
-      }
+      setFormError(err instanceof Error && !(err instanceof TypeError || err instanceof SyntaxError)
+        ? err.message
+        : "Periksa koneksi dan muat ulang daftar invoice sebelum membuat tagihan lagi.");
     } finally {
       setSaving(false);
     }
@@ -253,15 +252,16 @@ function InvoicesContent() {
         body: JSON.stringify({ status: "PAID" }),
       });
       if (res.ok) {
-        toast.success("Invoice telah ditandai Lunas!");
-        await fetchData();
+        const updated: InvoiceData = await res.json();
+        setInvoices(previous => previous.map(item => item.id === id ? updated : item));
+        toast.success("Invoice ditandai lunas.");
       } else {
         const errData = await res.json().catch(() => null);
         toast.error(errData?.error || "Gagal memperbarui status invoice");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Terjadi kesalahan sistem saat memperbarui invoice");
+      toast.error("Muat ulang halaman untuk memeriksa status pembayaran.");
     } finally {
       setMarkingPaid(null);
     }
@@ -275,14 +275,14 @@ function InvoicesContent() {
       if (res.ok) {
         toast.success(`Invoice "${invoiceToDelete.number}" berhasil dihapus`);
         setInvoiceToDelete(null);
-        await fetchData();
+        setInvoices(previous => previous.filter(item => item.id !== invoiceToDelete.id));
       } else {
         const errData = await res.json().catch(() => null);
         toast.error(errData?.error || "Gagal menghapus invoice");
       }
     } catch (err) {
       console.error(err);
-      toast.error("Terjadi kesalahan sistem saat menghapus invoice");
+      toast.error("Muat ulang halaman untuk memeriksa apakah invoice sudah dihapus.");
     } finally {
       setDeletingId(null);
     }
@@ -338,7 +338,7 @@ function InvoicesContent() {
         subtitle="Buat tagihan, kelola status pelunasan, dan unduh PDF resmi"
         actions={
           <Button
-            onClick={() => openCreateModal()}
+            onClick={() => openCreateModal(projects, clients[0]?.id)}
             size="sm"
             variant="primary"
             icon={<Plus className="w-4 h-4" />}
@@ -392,10 +392,17 @@ function InvoicesContent() {
           ))}
         </div>
 
-        {/* Invoice Listing Table */}
+        {loadFailed && (
+          <div role="alert">
+            Daftar invoice gagal dimuat.{" "}
+            <button type="button" className="underline" onClick={() => void fetchData()}>
+              Coba lagi
+            </button>
+          </div>
+        )}
         {loading ? (
           <div className="p-12 text-center text-slate-400 text-sm">Memuat data invoice...</div>
-        ) : filtered.length === 0 ? (
+        ) : loadFailed && !invoices.length ? null : filtered.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center max-w-md mx-auto space-y-4">
             <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 flex items-center justify-center mx-auto">
               <Receipt className="w-6 h-6" />
@@ -409,7 +416,7 @@ function InvoicesContent() {
               </p>
             </div>
             <Button
-              onClick={() => openCreateModal()}
+              onClick={() => openCreateModal(projects, clients[0]?.id)}
               variant="primary"
               size="sm"
               icon={<Plus className="w-4 h-4" />}
@@ -494,7 +501,7 @@ function InvoicesContent() {
                               onClick={() => handleMarkPaid(inv.id)}
                               size="sm"
                               variant="secondary"
-                              disabled={markingPaid === inv.id}
+                              disabled={!!markingPaid || !!deletingId}
                               className={`text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 ${markingPaid === inv.id ? 'opacity-75 cursor-wait' : ''}`}
                               icon={markingPaid === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                             >
@@ -508,7 +515,7 @@ function InvoicesContent() {
 
                           <button
                             onClick={() => setInvoiceToDelete(inv)}
-                            disabled={deletingId === inv.id}
+                            disabled={!!markingPaid || !!deletingId}
                             className={`p-1.5 text-slate-400 hover:text-rose-600 rounded ${deletingId === inv.id ? 'opacity-50 cursor-wait text-rose-600' : ''}`}
                             title="Hapus Invoice"
                           >
@@ -584,7 +591,7 @@ function InvoicesContent() {
                             onClick={() => handleMarkPaid(inv.id)}
                             size="sm"
                             variant="secondary"
-                            disabled={markingPaid === inv.id}
+                            disabled={!!markingPaid || !!deletingId}
                             className={`min-h-[40px] px-3 text-xs text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 ${markingPaid === inv.id ? 'opacity-75 cursor-wait' : ''}`}
                             icon={markingPaid === inv.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                           >
@@ -599,7 +606,7 @@ function InvoicesContent() {
 
                       <button
                         onClick={() => setInvoiceToDelete(inv)}
-                        disabled={deletingId === inv.id}
+                        disabled={!!markingPaid || !!deletingId}
                         className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-rose-600 active:scale-95 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                         title="Hapus Invoice"
                         aria-label="Hapus Invoice"
@@ -778,7 +785,7 @@ function InvoicesContent() {
           </div>
 
           {formError && (
-            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-lg">
+            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-lg">
               {formError}
             </p>
           )}

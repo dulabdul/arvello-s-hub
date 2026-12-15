@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/db/prisma";
-import { TransactionType } from "@prisma/client";
+import { PaymentError } from "../invoice/payment";
+import { Prisma, TransactionType } from "@prisma/client";
 
 export async function getTransactions(limit?: number, startDate?: Date, endDate?: Date) {
-  const where: any = {};
+  const where: Prisma.TransactionWhereInput = {};
   if (startDate || endDate) {
     where.date = {};
     if (startDate) where.date.gte = startDate;
@@ -21,7 +22,7 @@ export async function createTransaction(data: {
   category: string;
   description?: string;
   date?: Date;
-  invoiceId?: string;
+  currency?: "IDR" | "USD";
 }) {
   return await prisma.transaction.create({
     data: {
@@ -30,7 +31,7 @@ export async function createTransaction(data: {
       category: data.category,
       description: data.description,
       date: data.date || new Date(),
-      invoiceId: data.invoiceId,
+      currency: data.currency,
     },
   });
 }
@@ -42,21 +43,22 @@ export async function updateTransaction(id: string, data: Partial<{
   description: string;
   date: Date;
 }>) {
-  return await prisma.transaction.update({
-    where: { id },
-    data,
+  await assertManual(id);
+  const { type, amount, category, description, date } = data;
+  return prisma.transaction.update({
+    where: { id, AND: { invoiceId: null } },
+    data: { type, amount, category, description, date },
   });
 }
 
-export async function deleteTransaction(id: string) {
-  const tx = await prisma.transaction.findUnique({ where: { id } });
-  if (!tx) throw new Error("Transaksi tidak ditemukan");
-  
-  if (tx.invoiceId) {
-    throw new Error("CANNOT_DELETE_INVOICE_TRANSACTION");
+async function assertManual(id: string) {
+  const entry = await prisma.transaction.findUniqueOrThrow({ where: { id } });
+  if (entry.invoiceId !== null) {
+    throw new PaymentError(409, "Ubah pembayaran ini melalui invoice terkait.");
   }
+}
 
-  return await prisma.transaction.delete({
-    where: { id },
-  });
+export async function deleteTransaction(id: string) {
+  await assertManual(id);
+  return prisma.transaction.delete({ where: { id, AND: { invoiceId: null } } });
 }
