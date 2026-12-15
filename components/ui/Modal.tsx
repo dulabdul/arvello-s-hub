@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -22,21 +22,32 @@ export function Modal({
   maxWidth = "md",
 }: ModalProps) {
   const [mounted, setMounted] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.focus();
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
     };
 
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-    }
-
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = "unset";
       window.removeEventListener("keydown", handleKeyDown);
+      previousFocusRef.current?.focus?.();
     };
   }, [isOpen, onClose]);
 
@@ -60,12 +71,14 @@ export function Modal({
 
       {/* Centered Modal Dialog */}
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-dialog-title"
-        className={`relative w-full ${maxWidths[maxWidth]} max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl p-4 sm:p-6 z-10 
+        className={`relative w-full ${maxWidths[maxWidth]} max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 sm:p-6 z-10 
           animate-in fade-in zoom-in-95 duration-200 
-          max-h-[90vh] flex flex-col min-w-0 overflow-hidden my-auto`}
+          max-h-[90dvh] flex flex-col min-w-0 overflow-hidden my-auto focus:outline-none`}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
@@ -83,8 +96,9 @@ export function Modal({
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 min-w-[36px] min-h-[36px] -mr-1 -mt-1 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 shrink-0"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 shrink-0"
             aria-label="Tutup Modal"
           >
             <X className="w-5 h-5" />
@@ -97,6 +111,6 @@ export function Modal({
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
