@@ -1,81 +1,137 @@
 import { prisma } from "@/lib/db/prisma";
+import {
+  buildReportCsv,
+  buildReportPdfBytes,
+  fromMinorUnits,
+  getWibMonthRange,
+  getWibParts,
+  getWibYearRange,
+  summarizeTransactions,
+  toMinorUnits,
+} from "./reportExport";
 
-export async function getFinancialSummary(startDate?: Date, endDate?: Date) {
-  const whereClause = (startDate || endDate) ? {
-    date: {
-      ...(startDate && { gte: startDate }),
-      ...(endDate && { lte: endDate }),
-    }
-  } : {};
+export {
+  buildReportCsv,
+  buildReportPdfBytes,
+  getWibMonthRange,
+  getWibParts,
+  getWibYearRange,
+  summarizeTransactions,
+};
 
-  const transactions = await prisma.transaction.findMany({
-    where: whereClause,
-  });
+const MONTH_LABELS = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
 
-  const totalIncome = transactions
-    .filter(t => t.type === 'INCOME')
-    .reduce((sum, t) => sum + t.amount, 0);
+export async function getPeriodReport(
+  start: Date,
+  endExclusive: Date,
+  currency = "IDR",
+) {
+  const normalizedCurrency = currency.toUpperCase();
+  const [transactions, pendingInvoices, paidInvoices] = await Promise.all([
+    prisma.transaction.findMany({
+      where: {
+        currency: normalizedCurrency,
+        date: { gte: start, lt: endExclusive },
+      },
+      orderBy: { date: "desc" },
+    }),
+    prisma.invoice.findMany({
+      where: {
+        currency: normalizedCurrency,
+        status: { in: ["UNPAID", "SENT", "OVERDUE"] },
+      },
+      select: { total: true },
+    }),
+    prisma.invoice.findMany({
+      where: {
+        currency: normalizedCurrency,
+        status: "PAID",
+        paidAt: { gte: start, lt: endExclusive },
+      },
+      select: {
+        clientId: true,
+        total: true,
+        client: { select: { name: true } },
+      },
+    }),
+  ]);
 
-  const totalExpense = transactions
-    .filter(t => t.type === 'EXPENSE')
-    .reduce((sum, t) => sum + t.amount, 0);
+  const summary = summarizeTransactions(transactions, normalizedCurrency);
 
-  const netProfit = totalIncome - totalExpense;
-
-  const monthlyData = Array.from({ length: 12 }).map((_, i) => ({
-    name: new Date(new Date().getFullYear(), i, 1).toLocaleString('id-ID', { month: 'short' }),
+  const reportYear = getWibParts(start).year;
+  const monthlyMinor = Array.from({ length: 12 }, (_, i) => ({
+    name: MONTH_LABELS[i],
     income: 0,
-    expense: 0
+    expense: 0,
   }));
 
-  const incomeByCategory: Record<string, number> = {};
-  const expenseByCategory: Record<string, number> = {};
-
-  transactions.forEach(t => {
-    const d = new Date(t.date);
-    if (d.getFullYear() === new Date().getFullYear()) {
-      if (t.type === 'INCOME') {
-        monthlyData[d.getMonth()].income += t.amount;
-        incomeByCategory[t.category] = (incomeByCategory[t.category] || 0) + t.amount;
+  for (const t of transactions) {
+    const parts = getWibParts(new Date(t.date));
+    if (parts.year === reportYear) {
+      const idx = parts.month - 1;
+      const minor = toMinorUnits(t.amount, normalizedCurrency);
+      if (t.type === "INCOME") {
+        monthlyMinor[idx].income += minor;
       } else {
-        monthlyData[d.getMonth()].expense += t.amount;
-        expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount;
+        monthlyMinor[idx].expense += minor;
       }
     }
-  });
+  }
 
-  // Pending Receivables
-  const pendingInvoices = await prisma.invoice.findMany({
-    where: { status: { in: ['UNPAID', 'SENT', 'OVERDUE'] } }
-  });
-  const pendingReceivables = pendingInvoices.reduce((sum, inv) => sum + inv.total, 0);
+  const monthlyData = monthlyMinor.map((m) => ({
+    name: m.name,
+    income: fromMinorUnits(m.income, normalizedCurrency),
+    expense: fromMinorUnits(m.expense, normalizedCurrency),
+  }));
 
-  // Top Clients
-  const paidInvoices = await prisma.invoice.findMany({
-    where: { status: 'PAID' },
-    include: { client: true }
-  });
-  
-  const clientRevenueMap: Record<string, { id: string, name: string, total: number }> = {};
-  paidInvoices.forEach(inv => {
-    if (!clientRevenueMap[inv.clientId]) {
-      clientRevenueMap[inv.clientId] = { id: inv.clientId, name: inv.client.name, total: 0 };
+  const pendingMinor = pendingInvoices.reduce(
+    (sum, inv) => sum + toMinorUnits(inv.total, normalizedCurrency),
+    0,
+  );
+
+  const clientRevenueMinor: Record<string, { id: string; name: string; total: number }> = {};
+  for (const inv of paidInvoices) {
+    if (!clientRevenueMinor[inv.clientId]) {
+      clientRevenueMinor[inv.clientId] = {
+        id: inv.clientId,
+        name: inv.client.name,
+        total: 0,
+      };
     }
-    clientRevenueMap[inv.clientId].total += inv.total;
-  });
-  
-  const topClients = Object.values(clientRevenueMap)
+    clientRevenueMinor[inv.clientId].total += toMinorUnits(inv.total, normalizedCurrency);
+  }
+
+  const topClients = Object.values(clientRevenueMinor)
     .sort((a, b) => b.total - a.total)
-    .slice(0, 5);
+    .slice(0, 5)
+    .map((c) => ({
+      ...c,
+      total: fromMinorUnits(c.total, normalizedCurrency),
+    }));
 
   return {
-    totalIncome,
-    totalExpense,
-    netProfit,
+    currency: normalizedCurrency,
+    start,
+    endExclusive,
+    transactions,
+    ...summary,
     monthlyData,
-    incomeByCategory: Object.entries(incomeByCategory).map(([name, value]) => ({ name, value })),
-    expenseByCategory: Object.entries(expenseByCategory).map(([name, value]) => ({ name, value })),
-    pendingReceivables,
+    pendingReceivables: fromMinorUnits(pendingMinor, normalizedCurrency),
     topClients,
   };
+}
+
+export async function getFinancialSummary(
+  startDate?: Date,
+  endDate?: Date,
+  currency = "IDR",
+) {
+  const start = startDate ?? new Date(Date.UTC(2000, 0, 1, -7, 0, 0, 0));
+  const endExclusive = endDate
+    ? new Date(endDate.getTime() + 1)
+    : new Date(Date.UTC(2100, 0, 1, -7, 0, 0, 0));
+  return getPeriodReport(start, endExclusive, currency);
 }

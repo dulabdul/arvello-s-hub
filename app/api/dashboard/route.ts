@@ -17,9 +17,9 @@ export async function GET(request: Request) {
   ] = await Promise.all([
     prisma.client.count(),
     prisma.project.findMany({ where: { status: { in: ["IN_PROGRESS", "REVIEW", "NEGOTIATION"] } } }),
-    prisma.invoice.findMany({ where: { status: { in: ["UNPAID", "SENT", "OVERDUE"] } } }),
-    prisma.transaction.aggregate({ where: { type: "INCOME" }, _sum: { amount: true } }),
-    prisma.transaction.aggregate({ where: { type: "EXPENSE" }, _sum: { amount: true } }),
+    prisma.invoice.findMany({ where: { currency: "IDR", status: { in: ["UNPAID", "SENT", "OVERDUE"] } } }),
+    prisma.transaction.aggregate({ where: { currency: "IDR", type: "INCOME" }, _sum: { amount: true } }),
+    prisma.transaction.aggregate({ where: { currency: "IDR", type: "EXPENSE" }, _sum: { amount: true } }),
     prisma.project.findMany(),
     prisma.project.findMany({ take: 4, orderBy: { createdAt: 'desc' }, include: { client: true } }),
     prisma.invoice.findMany({ take: 4, orderBy: { createdAt: 'desc' }, include: { client: true, project: true } }),

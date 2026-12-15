@@ -1,37 +1,41 @@
 import React from "react";
 import { Topbar } from "@/components/modules/Topbar";
 import { Card } from "@/components/ui/Card";
-import { Wallet, TrendingUp, TrendingDown, Download, Plus, Clock, Star } from "lucide-react";
-import { getFinancialSummary } from "@/lib/services/finance/reports";
-import { getTransactions } from "@/lib/services/finance/transactions";
+import { Wallet, TrendingUp, TrendingDown, Clock, Star } from "lucide-react";
+import { getFinancialSummary, getPeriodReport, getWibMonthRange, getWibParts, getWibYearRange } from "@/lib/services/finance/reports";
+import { formatCurrency } from "@/lib/services/invoice/calculator";
 import { FinancialChart } from "@/components/modules/FinancialChart";
 import { CategoryChart } from "@/components/modules/CategoryChart";
 import { TransactionModal } from "@/components/modules/TransactionModal";
 import { ExportCSVButton } from "@/components/modules/ExportCSVButton";
+import { ExportReportPDFButton } from "@/components/modules/ExportReportPDFButton";
 import { PeriodFilter } from "@/components/modules/PeriodFilter";
-import { DeleteTransactionButton } from "@/components/modules/DeleteTransactionButton";
 import { TransactionList } from "@/components/modules/TransactionList";
 
 export const dynamic = 'force-dynamic';
 
-export default async function FinancePage(props: { searchParams: Promise<{ period?: string }> }) {
+export default async function FinancePage(props: { searchParams: Promise<{ period?: string; currency?: string }> }) {
   const params = await props.searchParams;
   const period = params?.period || "all";
-  
-  let startDate: Date | undefined;
-  let endDate: Date | undefined;
-  
-  const now = new Date();
+  const currency = (params?.currency || "IDR").toUpperCase() === "USD" ? "USD" : "IDR";
+
+  const nowWib = getWibParts(new Date());
+  let periodLabel = "Semua Waktu";
+  let report;
   if (period === "this_month") {
-    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    const range = getWibMonthRange(nowWib.year, nowWib.month);
+    periodLabel = `Bulan ${nowWib.month}/${nowWib.year} WIB`;
+    report = await getPeriodReport(range.start, range.endExclusive, currency);
   } else if (period === "this_year") {
-    startDate = new Date(now.getFullYear(), 0, 1);
-    endDate = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+    const range = getWibYearRange(nowWib.year);
+    periodLabel = `Tahun ${nowWib.year} WIB`;
+    report = await getPeriodReport(range.start, range.endExclusive, currency);
+  } else {
+    report = await getFinancialSummary(undefined, undefined, currency);
   }
 
-  const summary = await getFinancialSummary(startDate, endDate);
-  const transactions = await getTransactions(undefined, startDate, endDate);
+  const summary = report;
+  const transactions = report.transactions;
 
   const chartData = summary.monthlyData.map(d => ({
     ...d,
@@ -46,7 +50,8 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
         actions={
           <div className="hidden sm:flex items-center gap-3">
             <PeriodFilter />
-            <ExportCSVButton summary={summary} transactions={transactions} />
+            <ExportCSVButton currency={currency} summary={summary} transactions={transactions} />
+            <ExportReportPDFButton currency={currency} periodLabel={periodLabel} summary={summary} transactions={transactions} />
             <TransactionModal />
           </div>
         }
@@ -56,7 +61,10 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
         {/* Mobile Filter & Export Bar */}
         <div className="flex sm:hidden items-center justify-between gap-2 bg-brand-surface p-2 rounded-2xl border border-brand-border shadow-xs">
           <PeriodFilter />
-          <ExportCSVButton summary={summary} transactions={transactions} />
+          <div className="flex items-center gap-1.5">
+            <ExportCSVButton currency={currency} summary={summary} transactions={transactions} />
+            <ExportReportPDFButton currency={currency} periodLabel={periodLabel} summary={summary} transactions={transactions} />
+          </div>
         </div>
 
         {/* KPI Cards: 2-column on mobile, 4-column on desktop */}
@@ -69,7 +77,7 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
               </div>
             </div>
             <h3 className="text-sm sm:text-2xl lg:text-3xl font-bold font-serif text-brand-text mt-1.5 sm:mt-2 truncate">
-              Rp {summary.totalIncome.toLocaleString("id-ID")}
+              {formatCurrency(summary.totalIncome, currency)}
             </h3>
           </Card>
 
@@ -81,7 +89,7 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
               </div>
             </div>
             <h3 className="text-sm sm:text-2xl lg:text-3xl font-bold font-serif text-brand-text mt-1.5 sm:mt-2 truncate">
-              Rp {summary.totalExpense.toLocaleString("id-ID")}
+              {formatCurrency(summary.totalExpense, currency)}
             </h3>
           </Card>
 
@@ -93,7 +101,7 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
               </div>
             </div>
             <h3 className="text-sm sm:text-2xl lg:text-3xl font-bold font-serif text-brand-text mt-1.5 sm:mt-2 truncate">
-              Rp {summary.netProfit.toLocaleString("id-ID")}
+              {formatCurrency(summary.netProfit, currency)}
             </h3>
           </Card>
 
@@ -105,7 +113,7 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
               </div>
             </div>
             <h3 className="text-sm sm:text-2xl lg:text-3xl font-bold font-serif text-brand-text mt-1.5 sm:mt-2 truncate">
-              Rp {summary.pendingReceivables.toLocaleString("id-ID")}
+              {formatCurrency(summary.pendingReceivables, currency)}
             </h3>
           </Card>
         </div>
@@ -170,7 +178,7 @@ export default async function FinancePage(props: { searchParams: Promise<{ perio
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-brand-success text-sm">Rp {c.total.toLocaleString("id-ID")}</p>
+                      <p className="font-bold text-brand-success text-sm">{formatCurrency(c.total, currency)}</p>
                     </div>
                   </li>
                 ))}
