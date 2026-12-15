@@ -135,6 +135,10 @@ Pemilik meminta agar production tidak disentuh. Semua subagent dan server penguj
 - 04 · `2880244` · Lulus lokal (`payment.test.ts` 1/1).
 - 05 · `c1d93be` · Lulus lokal (`portfolio.test.ts` 1/1).
 - 06 · `bc60c26` · Lulus lokal (`proposal.test.ts` 1/1).
-- Verifikasi penuh pada `bc60c26` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck`, `lint`, `test` (7/7), `test:integration` (10/10), `build`, `test:e2e` (2/2) semua hijau.
-- Lanjut ke Gelombang P1: Paket 08 (Laporan keuangan & mata uang), kemudian 09 (Antrean pengiriman email), 10 (Kirim invoice & pengingat), 11 (Domain, DNS & digest), 12–14.
+- 08 · `82acc51` · Lulus lokal (`tests/finance.test.ts`, `tests/integration/reports.test.ts`).
+- 09 · `5663d0d` · Lulus lokal (`tests/integration/delivery.test.ts`).
+- 10 · `045b165` · Lulus lokal (`tests/integration/invoice-mail.test.ts`); aktivasi pengingat eksternal & email penampung menunggu konfirmasi pemilik.
+- Verifikasi penuh pada `045b165` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck` (0 error), `lint` (0 error), `test` (10/10), `test:integration` (13/13), `build` (31/31), `test:e2e` (2/2) semua hijau.
+- Tujuan sesi berikut: lanjutkan Gelombang P1 mulai Paket 11 (`lib/services/cloudflare/api.ts`, `lib/services/whois.ts`, `app/api/cron/domain-reminders/route.ts`, `tests/integration/cloudflare.test.ts`, `tests/integration/domain-reminders.test.ts`), kemudian Paket 12 (Klien, tugas & histori), 13 (Portabilitas data), 14 (Alur lengkap & performa), 15 (UI/A11y/PWA), 16.03 (Observability), 17–18.
+- Tindakan pertama yang aman: pastikan DB lokal terisolasi `postgresql://fh_test:$(cat /tmp/fh-db.C6uYik/pass)@127.0.0.1:55784/fh_test` aktif (JANGAN pernah pakai `.env` repo/production), lalu mulai TDD untuk Paket 11.
 - 16 · Dump lokal di ~/Backups/freelancer-dashboard/20261216-003615-local-test/fh_test.dump. SHA-256 cocok. Restore ke cluster kedua melalui Unix socket berhasil. Jumlah baris 14 tabel cocok. Hanya 3 baris RateLimit dan 3 baris riwayat migrasi. Dump ini tidak memuat data bisnis production. Backup production belum diverifikasi.
