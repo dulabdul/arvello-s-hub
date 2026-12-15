@@ -5,7 +5,7 @@ import { INVOICE_STATUS_MAP, PROPOSAL_STATUS_MAP } from '../types/status';
 test('INVOICE_STATUS_MAP contains correct definitions', () => {
   assert.ok(INVOICE_STATUS_MAP['DRAFT'], 'DRAFT status missing');
   assert.strictEqual(INVOICE_STATUS_MAP['PAID'].label, 'Lunas');
-  assert.match(INVOICE_STATUS_MAP['OVERDUE'].badgeClass, /rose/); // Should use danger colors
+  assert.match(INVOICE_STATUS_MAP['OVERDUE'].badgeClass, /rose/);
 });
 
 test('PROPOSAL_STATUS_MAP has expected keys and labels', () => {
