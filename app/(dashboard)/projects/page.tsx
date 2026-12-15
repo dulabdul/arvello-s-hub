@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { Topbar } from "@/components/modules/Topbar";
+import { DataExportMenu } from "@/components/modules/DataExportMenu";
 import { ProjectPublicationModal } from "@/components/modules/ProjectPublicationModal";
+import { ProjectDetailModal } from "@/components/modules/ProjectDetailModal";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
@@ -31,7 +33,8 @@ import {
   Search,
   Filter,
   Loader2,
-  Globe
+  Globe,
+  ListChecks
 } from "lucide-react";
 import Link from "next/link";
 
@@ -53,6 +56,7 @@ export default function ProjectsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<ProjectData | null>(null);
   const [publishingProject, setPublishingProject] = useState<ProjectData | null>(null);
+  const [detailProject, setDetailProject] = useState<ProjectData | null>(null);
   const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<ProjectStatus | null>(null);
   const [activeMobileColumn, setActiveMobileColumn] = useState<ProjectStatus | "ALL">("ALL");
@@ -239,6 +243,7 @@ export default function ProjectsPage() {
         subtitle="Pantau progress pekerjaan, timeline, dan pipeline proyek"
         actions={
           <div className="flex items-center gap-2">
+            <DataExportMenu entity="projects" />
             {/* View Switcher */}
             <div className="bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg flex items-center">
               <button
@@ -432,6 +437,14 @@ export default function ProjectsPage() {
                             {p.name}
                           </h5>
                           <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
+                            <button
+                              onClick={() => setDetailProject(p)}
+                              className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-indigo-600 active:scale-95 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                              title="Detail, Milestone & Histori"
+                              aria-label="Detail Proyek"
+                            >
+                              <ListChecks className="w-3.5 h-3.5" />
+                            </button>
                             {p.status === "COMPLETED" && (
                               <button
                                 onClick={() => setPublishingProject(p)}
@@ -844,6 +857,12 @@ export default function ProjectsPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Modal Detail Proyek (Milestone & Histori) */}
+      <ProjectDetailModal
+        project={detailProject}
+        onClose={() => setDetailProject(null)}
+      />
 
       {/* Modal Publikasi Portofolio */}
       <ProjectPublicationModal

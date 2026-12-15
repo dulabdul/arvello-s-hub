@@ -8,6 +8,7 @@ const clientSchema = z.object({
   company: z.string().optional().nullable(),
   email: z.string().email("Format email tidak valid").optional().or(z.literal("")),
   phone: z.string().optional().nullable(),
+  leadSource: z.string().max(120).optional().nullable(),
   notes: z.string().optional().nullable(),
 });
 

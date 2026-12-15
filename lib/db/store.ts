@@ -7,6 +7,7 @@ export interface ClientData {
   company?: string | null;
   email: string;
   phone?: string | null;
+  leadSource?: string | null;
   notes?: string | null;
   createdAt: string;
 }

@@ -8,12 +8,48 @@ const updateSchema = z.object({
   company: z.string().optional().nullable(),
   email: z.string().email("Format email tidak valid").optional().or(z.literal("")),
   phone: z.string().optional().nullable(),
+  leadSource: z.string().max(120).optional().nullable(),
   notes: z.string().optional().nullable(),
 });
 
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const denied = await requireSession(request);
+  if (denied) return denied;
+  const { id } = await params;
+  const client = await prisma.client.findUnique({
+    where: { id },
+    include: {
+      invoices: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          number: true,
+          total: true,
+          currency: true,
+          status: true,
+          dueDate: true,
+          paidAt: true,
+          project: { select: { name: true } },
+        },
+      },
+      projects: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, name: true, status: true, value: true, currency: true },
+      },
+    },
+  });
+  if (!client) {
+    return NextResponse.json({ error: "Klien tidak ditemukan" }, { status: 404 });
+  }
+  return NextResponse.json(client);
+}
+
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const denied = await requireSession(request);
   if (denied) return denied;
@@ -21,14 +57,14 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
     const validated = updateSchema.parse(body);
-    
+
     try {
       const updated = await prisma.client.update({
         where: { id },
         data: validated,
       });
       return NextResponse.json(updated);
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: "Klien tidak ditemukan" }, { status: 404 });
     }
   } catch (error: unknown) {
@@ -41,14 +77,14 @@ export async function PUT(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const denied = await requireSession(_request);
   if (denied) return denied;
   const { id } = await params;
   try {
     await prisma.client.delete({ where: { id } });
-  } catch (e) {
+  } catch {
     // Ignore if already deleted
   }
   return NextResponse.json({ success: true });

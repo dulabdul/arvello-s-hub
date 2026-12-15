@@ -15,7 +15,7 @@ const updateSchema = z.object({
 
 export async function PUT(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const denied = await requireSession(request);
   if (denied) return denied;
@@ -23,28 +23,45 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
     const validated = updateSchema.parse(body);
-    
+
     const updateData: Record<string, unknown> = { ...validated };
     if (validated.startDate) updateData.startDate = new Date(validated.startDate);
     if (validated.deadline) updateData.deadline = new Date(validated.deadline);
     if (validated.status && validated.status !== "COMPLETED") {
       updateData.isPublished = false;
     }
-    
-    try {
-      const updated = await prisma.project.update({
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.project.findUnique({ where: { id }, select: { id: true, status: true } });
+      if (!existing) return null;
+
+      const project = await tx.project.update({
         where: { id },
         data: updateData,
-        include: { client: true }
+        include: { client: true },
       });
-      return NextResponse.json({
-        ...updated,
-        clientName: updated.client.name,
-        clientCompany: updated.client.company
-      });
-    } catch (e) {
+
+      if (validated.status && validated.status !== existing.status) {
+        await tx.projectActivity.create({
+          data: {
+            projectId: id,
+            message: `Status proyek berubah dari ${existing.status} menjadi ${validated.status}`,
+          },
+        });
+      }
+
+      return project;
+    });
+
+    if (!updated) {
       return NextResponse.json({ error: "Proyek tidak ditemukan" }, { status: 404 });
     }
+
+    return NextResponse.json({
+      ...updated,
+      clientName: updated.client.name,
+      clientCompany: updated.client.company,
+    });
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0].message }, { status: 400 });
@@ -55,13 +72,15 @@ export async function PUT(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const denied = await requireSession(_request);
   if (denied) return denied;
   const { id } = await params;
   try {
     await prisma.project.delete({ where: { id } });
-  } catch(e) {}
+  } catch {
+    // Ignore if already deleted
+  }
   return NextResponse.json({ success: true });
 }
