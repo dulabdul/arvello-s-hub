@@ -124,3 +124,17 @@ Pelaksanaan lokal menggunakan PostgreSQL terisolasi. Belum ada promosi produksi.
 - [ ] **18.04** Pantau satu siklus harian penuh. Cocokkan jumlah pesan, log provider, status cron, selisih pembukuan, error dan waktu muat dengan hasil staging. Catat jam pemeriksaan dan pemilik tindak lanjut.
 - [ ] **18.05** Bila terjadi kebocoran data publik, matikan akses publik terkait. Bila email ganda, jeda worker dan rekonsiliasi pesan. Bila pembukuan berbeda, hentikan penulisan terkait dan simpan bukti sebelum koreksi. Bila migrasi gagal, hentikan promosi dan periksa status migrasi.
 - [ ] **18.06** Kembalikan aplikasi ke artefak kompatibel terakhir bila perlu. Utamakan migrasi korektif yang mempertahankan data. Pulihkan backup ke database terpisah jika terjadi kehilangan data, bandingkan transaksi sesudah backup dan rekonsiliasi sebelum mengalihkan trafik. Jangan mengulang email yang sudah diterima provider.
+
+## Jeda pengamanan database · 16 Desember 2026, 00.36 WIB
+
+Pemilik meminta agar production tidak disentuh. Semua subagent dan server pengujian dihentikan. Jangan gunakan koneksi dari .env repo untuk menjalankan aplikasi, build, pengujian, dump atau migrasi. Gunakan hanya lingkungan uji terisolasi dengan kedua URL lokal yang telah diverifikasi. Jangan melakukan promosi.
+
+- 01 · 357a646 · Uji unit 7/7, smoke test klien, build awal dan pengalihan tamu Chromium lulus lokal. CI hosted belum dijalankan.
+- 02 · 2692982 · Uji migrasi fresh dan legacy 2/2 lulus di PostgreSQL lokal. Tidak ada selisih Prisma pada database uji. Production belum diperiksa.
+- 03 & 07 · `9924ac0` · Lulus lokal (`auth.test.ts` 4/4, `public.spec.ts` + `session.spec.ts` 2/2).
+- 04 · `2880244` · Lulus lokal (`payment.test.ts` 1/1).
+- 05 · `c1d93be` · Lulus lokal (`portfolio.test.ts` 1/1).
+- 06 · `bc60c26` · Lulus lokal (`proposal.test.ts` 1/1).
+- Verifikasi penuh pada `bc60c26` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck`, `lint`, `test` (7/7), `test:integration` (10/10), `build`, `test:e2e` (2/2) semua hijau.
+- Lanjut ke Gelombang P1: Paket 08 (Laporan keuangan & mata uang), kemudian 09 (Antrean pengiriman email), 10 (Kirim invoice & pengingat), 11 (Domain, DNS & digest), 12–14.
+- 16 · Dump lokal di ~/Backups/freelancer-dashboard/20261216-003615-local-test/fh_test.dump. SHA-256 cocok. Restore ke cluster kedua melalui Unix socket berhasil. Jumlah baris 14 tabel cocok. Hanya 3 baris RateLimit dan 3 baris riwayat migrasi. Dump ini tidak memuat data bisnis production. Backup production belum diverifikasi.
