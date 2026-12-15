@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { ProposalError, publishProposal } from "@/lib/services/proposal/decision";
 
 export async function GET(request: Request) {
   const denied = await requireSession(request);
@@ -31,22 +32,26 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     
-    // Create new proposal
-    const proposal = await prisma.proposal.create({
+    const shouldPublish = body.status === "SENT";
+    const created = await prisma.proposal.create({
       data: {
         title: body.title,
         clientId: body.clientId || null,
         prospectName: body.prospectName || null,
         prospectEmail: body.prospectEmail || null,
-        content: body.content, // Should be array of sections
+        content: body.content,
         total: body.total || 0,
         currency: body.currency || "IDR",
-        status: body.status || "DRAFT",
+        status: "DRAFT",
       },
     });
 
+    const proposal = shouldPublish ? await publishProposal(created.id) : created;
     return NextResponse.json(proposal, { status: 201 });
   } catch (error) {
+    if (error instanceof ProposalError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("Error creating proposal:", error);
     return NextResponse.json(
       { error: "Failed to create proposal" },

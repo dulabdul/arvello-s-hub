@@ -22,7 +22,10 @@ export default function PublicProposalPage() {
   useEffect(() => {
     if (token) {
       fetch(`/api/public/proposal/${token}`)
-        .then(res => {
+        .then(async res => {
+          if (res.status === 410) {
+            throw new Error("Tautan proposal ini telah kedaluwarsa. Hubungi pemilik untuk tautan baru.");
+          }
           if (!res.ok) throw new Error("Proposal tidak ditemukan atau sudah tidak berlaku.");
           return res.json();
         })
@@ -46,12 +49,19 @@ export default function PublicProposalPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: confirmAction }),
       });
+      const payload = await res.json().catch(() => ({}));
       if (res.ok) {
-        setProposal({ ...proposal, status: confirmAction === "ACCEPT" ? "ACCEPTED" : "REJECTED" });
-        toast.success(confirmAction === "ACCEPT" ? "Terima kasih! Proposal telah Anda terima." : "Proposal telah ditolak.");
+        const nextStatus = payload.status ?? (confirmAction === "ACCEPT" ? "ACCEPTED" : "REJECTED");
+        setProposal({ ...proposal, status: nextStatus });
+        toast.success(nextStatus === "ACCEPTED" ? "Terima kasih! Proposal telah Anda terima." : "Proposal telah ditolak.");
         setConfirmAction(null);
+      } else if (res.status === 409) {
+        toast.error(payload.error || "Keputusan proposal sudah final.");
+        setConfirmAction(null);
+        const refreshed = await fetch(`/api/public/proposal/${token}`).then(r => r.ok ? r.json() : null).catch(() => null);
+        if (refreshed) setProposal(refreshed);
       } else {
-        toast.error("Terjadi kesalahan saat memproses keputusan.");
+        toast.error(payload.error || "Terjadi kesalahan saat memproses keputusan.");
       }
     } catch (err) {
       console.error(err);
