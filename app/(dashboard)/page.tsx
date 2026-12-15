@@ -35,14 +35,21 @@ interface DashboardData {
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchDashboard = async () => {
+    setLoadError(null);
     try {
       const res = await fetch("/api/dashboard");
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLoadError(json.error || "Gagal memuat data dashboard.");
+        return;
+      }
       setData(json);
     } catch (err) {
       console.error("Gagal memuat data dashboard:", err);
+      setLoadError("Tidak dapat terhubung ke server dashboard.");
     } finally {
       setLoading(false);
     }
@@ -109,6 +116,14 @@ export default function DashboardPage() {
       />
 
       <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-4 sm:space-y-6">
+        {loadError && (
+          <div className="p-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 flex items-center justify-between gap-3 text-sm text-rose-700 dark:text-rose-300">
+            <span>{loadError}</span>
+            <Button size="sm" variant="outline" onClick={fetchDashboard}>
+              Coba Lagi
+            </Button>
+          </div>
+        )}
         {/* KPI Metrics Cards (Horizontal Snap-Scroll on Mobile, 4-Col Grid on Desktop) */}
         <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-4 sm:overflow-visible sm:pb-0 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0">
           {/* Card 1: Proyek Aktif */}
