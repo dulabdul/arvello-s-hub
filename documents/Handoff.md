@@ -142,7 +142,10 @@ Pemilik meminta agar production tidak disentuh. Semua subagent dan server penguj
 - 12 · `7356b88` · Lulus lokal (`tests/e2e/projects.spec.ts`).
 - 13 · `f22e712` · Lulus lokal (`tests/integration/export.test.ts`).
 - 14 · `cb8afd7` · Lulus lokal (`tests/e2e/lifecycle.spec.ts`, `tests/performance/dashboard.spec.ts` median 74ms / p95 131ms pada 500 proyek & 500 invoice).
-- Verifikasi penuh pada `cb8afd7` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck` (0 error), `lint` (0 error), `test` (10/10), `test:integration` (18/18), `build` (31/31), `test:e2e` (4/4), perf (1/1) semua hijau.
-- Tujuan sesi berikut: lanjutkan Gelombang P2 & Rilis mulai Paket 15 (Konsistensi UI, aksesibilitas & PWA — ikuti aturan antislop & RYUX di `AGENTS.md`), Paket 16.03 (`lib/observability.ts` & `tests/observability.test.ts`), Paket 17 (Selaraskan dokumentasi, README, Master, Phase 1–5, PRD, DEPLOYMENT), dan persiapan Paket 18 (Rilis & pembatalan).
-- Tindakan pertama yang aman: pastikan DB lokal terisolasi `postgresql://fh_test:$(cat /tmp/fh-db.C6uYik/pass)@127.0.0.1:55784/fh_test` aktif (JANGAN pernah pakai `.env` repo/production). Untuk Paket 15, tanyakan preferensi penerapan antislop (selama pengerjaan atau sesudah selesai) sesuai `AGENTS.md`.
-- 16 · Dump lokal di ~/Backups/freelancer-dashboard/20261216-003615-local-test/fh_test.dump. SHA-256 cocok. Restore ke cluster kedua melalui Unix socket berhasil. Jumlah baris 14 tabel cocok. Hanya 3 baris RateLimit dan 3 baris riwayat migrasi. Dump ini tidak memuat data bisnis production. Backup production belum diverifikasi.
+- 15 · `c95bacc` · Lulus lokal (`responsive.spec.ts` 9 halaman × 8 lebar × 2 tema, `contrast-check.py` WCAG AA); perangkat fisik iOS/Android belum diuji.
+- 16 · `4f7784f` · Lulus lokal (`tests/observability.test.ts`, `documents/Recovery.md`); backup & monitoring Supabase production belum diverifikasi.
+- 17 & 18 · `e2af77f` · Dokumentasi, branding **Freelancer Hub**, `DEPLOYMENT.md`, `.env.example`, dan `documents/Release-Runbook.md` selesai.
+- Verifikasi akhir pada `e2af77f` dengan DB terisolasi `127.0.0.1:55784/fh_test`: `typecheck` (0 error), `lint` (0 error), `test` (11/11), `test:integration` (18/18), `build` (31/31), `test:e2e` (5/5), perf 500×500 (1/1, median 71ms / p95 131ms) semua hijau.
+- Status seluruh pekerjaan kode lokal (Paket 01–18): **SELESAI & HIJAU LOKAL**.
+- Item tersisa yang memerlukan akses eksternal/pemilik: (1) push branch & verifikasi CI GitHub Actions (01.05–01.06), (2) uji perangkat fisik PWA iOS/Android (15.04), (3) verifikasi backup/restore & monitoring Supabase production (16.01–16.02, 16.04), (4) latihan staging & promosi rilis production mengikuti `documents/Release-Runbook.md` (18.01–18.04).
+- Tindakan pertama yang aman bagi pemilik: tinjau `git log 9f6a691..HEAD`, buka PR dari `feature/freelancer-hub-stabilization` ke `develop`/`main` untuk verifikasi CI hosted, lalu ikuti gerbang pra-promosi di `documents/Release-Runbook.md`.
