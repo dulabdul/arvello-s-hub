@@ -173,7 +173,7 @@ export function generateDomainExpiryDigestHtml(
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <meta name="color-scheme" content="light dark" />
       <meta name="supported-color-schemes" content="light dark" />
-      <title>Domain Expiry Digest - Arvello's Hub</title>
+      <title>Domain Expiry Digest - Freelancer Hub</title>
       <style type="text/css">
         :root {
           color-scheme: light dark;
@@ -324,7 +324,7 @@ export function generateDomainExpiryDigestHtml(
               <!-- Footer Section -->
               <tr>
                 <td style="padding: 20px 24px; background-color: #0d131f; border-top: 1px solid #1f293d; text-align: center; font-size: 11px; color: #64748b !important; line-height: 1.5;">
-                  Email notifikasi ini dikirim otomatis oleh <strong style="color: #94a3b8 !important;">Arvello's Hub DomainOps Engine</strong>.<br />
+                  Email notifikasi ini dikirim otomatis oleh <strong style="color: #94a3b8 !important;">Freelancer Hub DomainOps Engine</strong>.<br />
                   Diberdayakan oleh Resend &amp; GitHub Actions Cron.
                 </td>
               </tr>

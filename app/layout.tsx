@@ -19,7 +19,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Arvello's Hub — Personal Command Center",
+  title: "Freelancer Hub — Personal Command Center",
   description: "Platform web personal untuk mengelola klien, proyek, invoice, keuangan, dan domain.",
   manifest: "/manifest.webmanifest",
   icons: {
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Arvello's Hub",
+    title: "Freelancer Hub",
     startupImage: [
       {
         url: "/splash/apple-splash-1179x2556.png",

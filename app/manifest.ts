@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Arvello's Hub — Personal Command Center",
-    short_name: "Arvello's Hub",
+    name: "Freelancer Hub — Personal Command Center",
+    short_name: "Freelancer Hub",
     description: "Platform web personal untuk mengelola klien, proyek, invoice, keuangan, dan domain.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FFFFFF",
-    theme_color: "#0047AB",
+    background_color: "#FDFBF7",
+    theme_color: "#3F6212",
     orientation: "portrait-primary",
     scope: "/",
     icons: [

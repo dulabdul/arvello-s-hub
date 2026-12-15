@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Freelancer Hub
 
-## Getting Started
+Platform web personal (single-user) untuk mengelola operasional freelancer developer/IT: klien, proyek & milestone, invoice & pelunasan, laporan keuangan multi-mata uang (IDR/USD), portfolio publik, proposal klien, serta manajemen domain & DNS Cloudflare.
 
-First, run the development server:
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router + `proxy.ts`), React 19, TypeScript strict, Tailwind CSS 4
+- **Database:** PostgreSQL / Supabase + Prisma 6
+- **Auth & Security:** `jose` (sesi cookie 7 hari, fail-closed), Zod, AES-256-GCM, rate limit PostgreSQL atomik
+- **Dokumen & Email:** jsPDF (invoice, laporan, proposal), Resend + antrean persisten `EmailDelivery`
+- **Pengujian & CI:** `node:test` + `tsx`, Playwright (Chromium), GitHub Actions
+
+## Instalasi & Pengembangan Lokal
 
 ```bash
+npm ci
+cp .env.example .env
+# Isi DATABASE_URL, DIRECT_URL, ADMIN_EMAIL, ADMIN_PASSWORD, NEXTAUTH_SECRET, ENCRYPTION_KEY
+npx prisma generate
+npx prisma migrate deploy
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Database Uji Terisolasi & Perintah Pengujian
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> **Peringatan keamanan:** Jangan pernah menjalankan pengujian, migrasi uji, atau build pengujian menggunakan koneksi database production. Seluruh integration & E2E test memverifikasi `DATABASE_URL === DIRECT_URL` pada `127.0.0.1` dengan nama database `fh_test`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+export DATABASE_URL="postgresql://fh_test:<password>@127.0.0.1:55784/fh_test"
+export DIRECT_URL="$DATABASE_URL"
 
-## Learn More
+npx prisma validate
+npx prisma migrate deploy
+npm run typecheck
+npm run lint
+npm test
+npm run test:integration
+npm run build
+npm run test:e2e
+npx playwright test -c tests/performance/playwright.config.ts
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Dokumentasi & Pelacakan Audit
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Rencana stabilisasi: [2026-12-16-freelancer-hub.md](docs/superpowers/plans/2026-12-16-freelancer-hub.md)
+- Status & bukti per paket: [documents/Checkpoint.md](documents/Checkpoint.md)
+- Handoff antar sesi: [documents/Handoff.md](documents/Handoff.md)
+- Pemulihan & observabilitas: [documents/Recovery.md](documents/Recovery.md)
+- Panduan rilis & rollback: [DEPLOYMENT.md](DEPLOYMENT.md) & [documents/Release-Runbook.md](documents/Release-Runbook.md)
+- Peta dokumen produk: [documents/Master.md](documents/Master.md)

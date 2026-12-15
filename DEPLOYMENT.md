@@ -1,39 +1,40 @@
-# Panduan Deployment ke Vercel
+# Panduan Deployment & Rilis — Freelancer Hub
 
-Aplikasi **Freelancer Hub** dibangun menggunakan Next.js App Router dan sangat optimal untuk di-deploy ke Vercel. Berikut adalah langkah-langkah untuk meluncurkan versi 1.0 ke production.
+## 1. Pemisahan Koneksi Database (Supabase)
 
-## 1. Persiapan Repositori GitHub
-1. Buat repositori baru di GitHub.
-2. Commit semua perubahan lokal dan push ke repositori GitHub Anda:
-   ```bash
-   git add .
-   git commit -m "feat: Freelancer Hub v1.0"
-   git push origin main
-   ```
+- **`DATABASE_URL`** — koneksi runtime aplikasi melalui Transaction Pooler (port `6543`, `?pgbouncer=true`).
+- **`DIRECT_URL`** — koneksi langsung (port `5432`) khusus untuk `prisma migrate deploy`.
 
-## 2. Persiapan Database (Supabase)
-Karena Anda menggunakan Supabase, Anda memerlukan dua URL koneksi:
-- **`DATABASE_URL`**: Digunakan untuk aplikasi berjalan, menggunakan Transaction Pooler (Port 6543). Berikan param `?pgbouncer=true` di akhir URL.
-- **`DIRECT_URL`**: Digunakan oleh Prisma untuk melakukan migrasi database. Menggunakan koneksi langsung (Port 5432).
+## 2. Pemisahan Variabel Vercel vs GitHub Actions
 
-## 3. Konfigurasi Vercel
-1. Kunjungi [Vercel](https://vercel.com/) dan login menggunakan akun GitHub Anda.
-2. Klik **Add New...** > **Project**.
-3. Pilih repositori GitHub `freelancer-dashboard` yang baru saja Anda buat.
-4. Pada bagian **Configure Project**:
-   - **Framework Preset**: Next.js (akan terpilih secara otomatis)
-   - **Build Command**: Biarkan *default*, Vercel akan mengeksekusi script `"build"` di `package.json` yang telah kita atur menjadi `prisma generate && prisma migrate deploy && next build`. Ini akan otomatis menjalankan migrasi database saat proses deploy.
-   
-5. Buka bagian **Environment Variables** dan tambahkan variabel yang ada di file `.env.example`:
-   - `DATABASE_URL` = <URL_POOLER_SUPABASE>
-   - `DIRECT_URL` = <URL_DIRECT_SUPABASE>
-   - `ENCRYPTION_KEY` = <32_BYTE_SECRET>
-   - `NEXTAUTH_SECRET` = <RANDOM_SECRET>
-   - `NEXTAUTH_URL` = (Dikosongkan saat deploy di Vercel, karena Vercel akan menggunakan VERCEL_URL. Jika menggunakan domain kustom, setel menjadi `https://domain-anda.com`).
+### Vercel (Runtime Aplikasi)
+- `DATABASE_URL`, `DIRECT_URL`
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NEXTAUTH_SECRET` (`openssl rand -hex 32`)
+- `ENCRYPTION_KEY` (pertahankan kunci lama untuk ciphertext eksisting; instalasi baru gunakan `openssl rand -hex 32`)
+- `CRON_SECRET` (`openssl rand -hex 32`)
+- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NOTIFICATION_EMAIL`
+- `NEXT_PUBLIC_APP_URL` (URL publik aplikasi untuk tautan di email & PDF)
+- `TRUSTED_IP_HEADER` (opsional, hanya jika reverse proxy menimpa header IP klien tunggal)
+- `EMAIL_WORKER_PAUSED` (`"true"` untuk menjeda worker email tanpa menghapus antrean)
 
-6. Klik **Deploy**.
+### GitHub Actions (Secrets)
+- `APP_URL` — URL target untuk cron workflow (`deliveries.yml`, `invoice-reminders.yml`, `domain-expiry-cron.yml`)
+- `CRON_SECRET` — harus identik dengan `CRON_SECRET` di Vercel
+- `DATABASE_URL` & `DIRECT_URL` target pada job `.github/workflows/release.yml`
 
-## 4. Pasca-Deployment
-Setelah deployment sukses:
-1. Pastikan fitur seperti Proposal Publik, Manajemen Cloudflare, dan PDF generator (Invoice) berfungsi baik pada URL production.
-2. Simpan Cloudflare API Token Anda melalui antarmuka *Settings* atau seed ke database production Anda jika Anda tidak membuatnya interaktif.
+## 3. Urutan Build & Migrasi Rilis
+
+Build aplikasi **tidak** lagi menjalankan migrasi database:
+- `npm run build` → `prisma generate && next build`
+- `npm run migrate:deploy` → `prisma migrate deploy`
+
+Urutan rilis yang wajib diikuti:
+1. PR ke `develop` / `main` harus hijau pada `.github/workflows/ci.yml`.
+2. Nonaktifkan auto-deploy Vercel yang mendahului migrasi, atau gunakan job tunggal `.github/workflows/release.yml` untuk menjalankan `prisma migrate deploy` terlebih dahulu sebelum promosi aplikasi.
+3. Jika migrasi gagal, hentikan promosi — versi aplikasi sebelumnya tetap melayani trafik.
+
+## 4. Menonaktifkan Job & Pembatalan Darurat
+
+- **Jeda pengiriman email tanpa menghapus antrean:** set `EMAIL_WORKER_PAUSED=true` pada environment Vercel atau tabel `Setting`, lalu nonaktifkan jadwal workflow di GitHub Actions.
+- **Menonaktifkan cron tertentu:** buka tab **Actions** GitHub → pilih workflow (`deliveries.yml`, `invoice-reminders.yml`, atau `domain-expiry-cron.yml`) → **Disable workflow**.
+- **Rollback aplikasi:** kembalikan deployment Vercel ke artefak kompatibel terakhir; utamakan migrasi korektif yang mempertahankan data daripada reset database. Lihat detail lengkap di [documents/Release-Runbook.md](documents/Release-Runbook.md) dan [documents/Recovery.md](documents/Recovery.md).

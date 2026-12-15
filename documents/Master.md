@@ -1,68 +1,36 @@
 # Master Document — Freelancer Hub Platform
 
-**Sebuah platform web personal untuk mengelola seluruh operasional freelancer developer/IT: klien, proyek, invoice, keuangan, portfolio & proposal, hingga integrasi domain Cloudflare — dalam satu tempat.**
+**Platform web personal (single-user) untuk mengelola seluruh operasional freelancer developer/IT: klien, proyek, invoice, keuangan, portfolio & proposal, hingga integrasi domain Cloudflare.**
 
-Versi: 1.0 | Tanggal: 3 September 2026 | Status: Perencanaan (Pre-Development)
-
----
-
-## 1. Ringkasan Proyek
-
-| | |
-|---|---|
-| **Nama Produk** | Freelancer Hub Platform |
-| **Target Pengguna** | Kamu — freelancer developer/IT (single-user) |
-| **Tujuan Utama** | Konsolidasi manajemen proyek, klien, invoice, keuangan, portfolio, dan domain Cloudflare ke satu platform |
-| **Skala** | Single-user, arsitektur dirancang agar bisa berkembang ke multi-user di masa depan |
-| **Fase Saat Ini** | Dokumentasi requirement (PRD, UI, Dev Guidelines) |
-
-## 2. Daftar Dokumen dalam Rangkaian Ini
-
-| Dokumen | Isi | File |
-|---|---|---|
-| 📋 **PRD** | Latar belakang, tujuan, scope fitur, user flow, roadmap fase, risiko | `PRD.md` |
-| 🎨 **Visual & UI Guidelines** | Palet warna, tipografi, grid, komponen UI, breakpoint responsif | `Visual-UI-Guidelines.md` |
-| ⚙️ **Development Guidelines** | Tech stack, arsitektur, skema data, standar koding, integrasi Cloudflare, keamanan, deployment | `Development-Guidelines.md` |
-| 🧭 **Master** | Dokumen ini — ringkasan & peta navigasi seluruh dokumen | `Master.md` |
-
-## 3. Enam Modul Inti Produk
-
-1. **Manajemen Klien & Proyek** — CRUD klien/proyek, kanban status, task/milestone.
-2. **Invoice & Pembayaran** — generate invoice dari proyek, export PDF, reminder otomatis.
-3. **Portfolio & Proposal** — halaman portfolio publik + builder proposal dengan tracking status.
-4. **Tracking Pemasukan & Pengeluaran** — pembukuan sederhana, otomatis sinkron dari invoice lunas.
-5. **Integrasi Cloudflare** — tambah domain klien & kelola DNS langsung dari platform.
-6. **Dashboard Utama** — ringkasan lintas modul: proyek aktif, invoice tertunda, saldo, domain bermasalah.
-
-## 4. Roadmap Ringkas
-
-```
-Fase 1 (MVP)   → Auth + CRUD Klien/Proyek + Invoice dasar + Dashboard
-Fase 2         → Tracking Keuangan + Reminder Invoice
-Fase 3         → Portfolio & Proposal
-Fase 4         → Integrasi Cloudflare (domain & DNS)
-Fase 5         → Penyempurnaan (multi-currency, automasi lanjutan)
-```
-*Detail lengkap tiap fase ada di `PRD.md` §7.*
-
-## 5. Stack Teknis Ringkas
-
-`Next.js + TypeScript` · `Tailwind CSS` · `PostgreSQL + Prisma` · `Auth.js` · `Cloudflare Pages/Workers/R2`
-
-*Detail arsitektur, struktur folder, dan skema data lengkap ada di `Development-Guidelines.md`.*
-
-## 6. Cara Menggunakan Dokumen Ini
-
-- **Sebelum mulai coding:** baca `PRD.md` untuk memastikan scope fitur MVP sudah jelas dan disepakati (dengan diri sendiri 😄).
-- **Saat membangun UI/komponen:** rujuk `Visual-UI-Guidelines.md` agar seluruh modul konsisten secara visual.
-- **Saat membangun backend/arsitektur:** rujuk `Development-Guidelines.md` untuk struktur folder, skema data, dan cara integrasi Cloudflare yang aman.
-- Dokumen ini bersifat **living document** — update `Master.md` ini setiap kali ada perubahan besar di scope, stack, atau roadmap agar tetap jadi satu titik referensi utama.
-
-## 7. Catatan Versi
-
-| Versi | Tanggal | Perubahan |
-|---|---|---|
-| 1.0 | 3 September 2026 | Dokumen awal: PRD, Visual UI Guidelines, Development Guidelines dibuat |
+Versi: 1.1 | Tanggal: 16 Desember 2026 WIB | Status: Stabilisasi lokal selesai (Menunggu jendela rilis staging/production)
 
 ---
-*Rangkaian dokumen: **Master.md** (kamu di sini) · `PRD.md` · `Visual-UI-Guidelines.md` · `Development-Guidelines.md`*
+
+## 1. Status Implementasi per Modul (16 Desember 2026)
+
+| Modul | Status | Bukti Utama |
+|---|---|---|
+| Jalur Uji, Schema & Migrasi (01–02) | Lulus lokal (CI runner & production belum diverifikasi) | `tests/integration/database.test.ts`, `migrations.test.ts`, `.github/workflows/ci.yml` |
+| Autentikasi, Crypto, Proxy & Rate Limit (03, 07) | Lulus lokal | `tests/integration/auth.test.ts`, `tests/e2e/session.spec.ts`, `public.spec.ts` |
+| Invoice & Pembukuan Atomik (04) | Lulus lokal | `tests/integration/payment.test.ts`, `scripts/reconcile-invoices.ts` |
+| Portfolio & Profil Publik (05) | Lulus lokal | `tests/integration/portfolio.test.ts`, `app/(public)/portfolio/page.tsx` |
+| Keputusan Proposal & Proyek Tunggal (06) | Lulus lokal | `tests/integration/proposal.test.ts`, `lib/services/proposal/decision.ts` |
+| Laporan Keuangan WIB & Multi-Mata Uang (08) | Lulus lokal | `tests/finance.test.ts`, `tests/integration/reports.test.ts`, `ExportReportPDFButton.tsx` |
+| Antrean Email & Pengingat Invoice (09–10) | Lulus lokal (aktivasi eksternal menunggu pemilik) | `tests/integration/delivery.test.ts`, `invoice-mail.test.ts` |
+| Domain Cloudflare, WHOIS & Digest (11) | Lulus lokal | `tests/integration/cloudflare.test.ts`, `domain-reminders.test.ts` |
+| Klien, Milestone/Tugas & Histori (12) | Lulus lokal | `tests/e2e/projects.spec.ts`, `ProjectDetailModal.tsx` |
+| Portabilitas Data CSV/JSON (13) | Lulus lokal | `tests/integration/export.test.ts`, `app/api/exports/[entity]/route.ts` |
+| Alur Lengkap, PDF Proposal & Performa (14) | Lulus lokal (p95 = 131ms pada 500×500) | `tests/e2e/lifecycle.spec.ts`, `tests/performance/dashboard.spec.ts` |
+| Konsistensi UI, A11y & PWA (15) | Lulus emulator (perangkat fisik iOS/Android belum diuji) | `tests/e2e/responsive.spec.ts`, `contrast-check.py` (WCAG AA) |
+| Backup, Observabilitas & Pemulihan (16) | Uji lokal lulus (Supabase production belum diverifikasi) | `tests/observability.test.ts`, `documents/Recovery.md` |
+| Rilis & Pembatalan (18) | Runbook siap (belum dipromosikan) | `documents/Release-Runbook.md`, `DEPLOYMENT.md` |
+
+## 2. Daftar Dokumen Terkait
+
+- [PRD.md](PRD.md) — Spesifikasi kebutuhan produk
+- [Visual-UI-Guidelines.md](Visual-UI-Guidelines.md) & [../DESIGN.md](../DESIGN.md) — Arah visual Warm Minimalist + Sage Green (WCAG AA)
+- [Development-Guidelines.md](Development-Guidelines.md) — Arsitektur Next.js 16, Prisma 6, `jose`, Resend, dan keamanan
+- [Checkpoint.md](Checkpoint.md) — Catatan SHA, hasil uji, risiko, dan rollback per paket
+- [Handoff.md](Handoff.md) — Ringkasan serah terima antar sesi
+- [Recovery.md](Recovery.md) — Bukti latihan backup/restore & alarm observabilitas
+- [Release-Runbook.md](Release-Runbook.md) — Prosedur promosi staging/production dan pembatalan
