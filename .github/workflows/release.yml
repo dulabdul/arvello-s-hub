@@ -1,0 +1,32 @@
+name: Release migration
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_sha:
+        description: Reviewed commit awaiting Vercel promotion
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: production-database
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.artifact_sha
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply schema before manual promotion
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          npm run migrate:deploy
+          npx prisma migrate status
+          npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code

@@ -78,7 +78,7 @@ export async function lookupWhois(domainName: string): Promise<WhoisResult> {
       domainSection.match(/(?:Registrar:|Sponsoring Registrar:|Registrar Name:)\s*([^\r\n]+)/i) ||
       raw.match(/(?:Registrar:|Sponsoring Registrar:)\s*([^\r\n]+)/i);
 
-    let rawRegistrar: string | null = regMatch ? regMatch[1].trim() : null;
+    const rawRegistrar: string | null = regMatch ? regMatch[1].trim() : null;
     let matchedRegistrar: string | null = null;
 
     if (rawRegistrar) {

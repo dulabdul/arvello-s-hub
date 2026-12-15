@@ -40,6 +40,7 @@ model User {
 }
 
 model Client {
+  leadSource String?
   id        String    @id @default(uuid())
   name      String
   company   String?
@@ -54,6 +55,16 @@ model Client {
 }
 
 model Project {
+  currency String @default("IDR")
+  proposalId String? @unique
+  proposal Proposal? @relation(fields: [proposalId], references: [id], onDelete: SetNull)
+  isPublished Boolean @default(false)
+  publicSummary String?
+  stack String[] @default([])
+  caseStudy String?
+  demoUrl String?
+  repoUrl String?
+  activities ProjectActivity[]
   id           String        @id @default(uuid())
   clientId     String
   client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
@@ -72,6 +83,7 @@ model Project {
 }
 
 model Task {
+  milestone Boolean @default(false)
   id        String    @id @default(uuid())
   projectId String
   project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -83,6 +95,7 @@ model Task {
 }
 
 model Invoice {
+  sentAt DateTime?
   id          String        @id @default(uuid())
   projectId   String
   project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -109,6 +122,7 @@ enum TransactionType {
 }
 
 model Transaction {
+  currency String @default("IDR")
   id          String          @id @default(uuid())
   type        TransactionType
   amount      Float
@@ -132,6 +146,9 @@ enum ProposalStatus {
 }
 
 model Proposal {
+  expiresAt DateTime?
+  revokedAt DateTime?
+  project Project?
   id            String         @id @default(uuid())
   token         String         @unique @default(uuid()) // Access token for public URL
   
@@ -196,4 +213,36 @@ model Setting {
   value       String   // Encrypted value
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model ProjectActivity {
+  id String @id @default(uuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  message String
+  createdAt DateTime @default(now())
+  @@index([projectId, createdAt])
+}
+
+model RateLimit {
+  key String @id
+  count Int
+  expiresAt DateTime
+}
+
+model EmailDelivery {
+  id String @id @default(uuid())
+  key String @unique
+  kind String
+  sourceId String
+  payload Json
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  providerId String?
+  errorCode String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, nextAttemptAt])
 }
