@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/modules/Topbar";
+import { DataExportMenu } from "@/components/modules/DataExportMenu";
 import { SendInvoiceEmailModal } from "@/components/modules/SendInvoiceEmailModal";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -340,14 +341,17 @@ function InvoicesContent() {
         title="Invoice & Penagihan"
         subtitle="Buat tagihan, kelola status pelunasan, dan unduh PDF resmi"
         actions={
-          <Button
-            onClick={() => openCreateModal(projects, clients[0]?.id)}
-            size="sm"
-            variant="primary"
-            icon={<Plus className="w-4 h-4" />}
-          >
-            Buat Invoice
-          </Button>
+          <div className="flex items-center gap-2">
+            <DataExportMenu entity="invoices" />
+            <Button
+              onClick={() => openCreateModal(projects, clients[0]?.id)}
+              size="sm"
+              variant="primary"
+              icon={<Plus className="w-4 h-4" />}
+            >
+              Buat Invoice
+            </Button>
+          </div>
         }
       />
 

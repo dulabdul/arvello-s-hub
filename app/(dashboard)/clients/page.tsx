@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Topbar } from "@/components/modules/Topbar";
+import { DataExportMenu } from "@/components/modules/DataExportMenu";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
@@ -162,14 +163,17 @@ export default function ClientsPage() {
         title="Manajemen Klien"
         subtitle="Kelola direktori kontak klien dan perusahaan partner"
         actions={
-          <Button
-            onClick={openCreateModal}
-            size="sm"
-            variant="primary"
-            icon={<Plus className="w-4 h-4" />}
-          >
-            Klien Baru
-          </Button>
+          <div className="flex items-center gap-2">
+            <DataExportMenu entity="clients" />
+            <Button
+              onClick={openCreateModal}
+              size="sm"
+              variant="primary"
+              icon={<Plus className="w-4 h-4" />}
+            >
+              Klien Baru
+            </Button>
+          </div>
         }
       />
 
