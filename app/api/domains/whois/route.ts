@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { lookupWhois } from "@/lib/services/whois";
+import { applyWhoisLookupToDomain, lookupWhois } from "@/lib/services/whois";
 
 export async function POST(req: Request) {
   const denied = await requireSession(req);
@@ -18,42 +18,13 @@ export async function POST(req: Request) {
 
     // Mode 2: Auto-assign for a single domain in the database
     if (domainId) {
-      const domain = await prisma.domain.findUnique({
-        where: { id: domainId },
-      });
-
-      if (!domain) {
+      const existing = await prisma.domain.findUnique({ where: { id: domainId }, select: { id: true } });
+      if (!existing) {
         return NextResponse.json({ error: "Domain tidak ditemukan" }, { status: 404 });
       }
-
-      const whois = await lookupWhois(domain.name);
-
-      const updateData: {
-        registrar?: string | null;
-        expiresAt?: Date | null;
-        createdAt?: Date;
-      } = {};
-
-      if (whois.matchedRegistrar) {
-        updateData.registrar = whois.matchedRegistrar;
-      }
-
-      if (whois.expiresAt) {
-        updateData.expiresAt = new Date(whois.expiresAt);
-      }
-
-      // If domain.createdAt is still the default/placeholder and whois found real creation date
-      if (whois.createdAt) {
-        updateData.createdAt = new Date(whois.createdAt);
-      }
-
-      const updated = await prisma.domain.update({
-        where: { id: domainId },
-        data: updateData,
-      });
-
+      const { domain: updated, whois } = await applyWhoisLookupToDomain(domainId);
       return NextResponse.json({
-        success: true,
+        success: whois.success,
         domain: updated,
         whois,
       });

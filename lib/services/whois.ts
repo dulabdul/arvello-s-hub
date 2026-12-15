@@ -1,7 +1,11 @@
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { promisify } from "util";
+import { prisma } from "@/lib/db/prisma";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+const DOMAIN_REGEX =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 export interface WhoisResult {
   domain: string;
@@ -12,6 +16,8 @@ export interface WhoisResult {
   success: boolean;
   error?: string;
 }
+
+export type WhoisRunner = (domain: string) => Promise<string>;
 
 const REGISTRAR_MAPPINGS: { pattern: RegExp; name: string }[] = [
   { pattern: /namecheap/i, name: "Namecheap" },
@@ -28,28 +34,48 @@ const REGISTRAR_MAPPINGS: { pattern: RegExp; name: string }[] = [
   { pattern: /gandi/i, name: "Gandi" },
 ];
 
-/**
- * Perform a WHOIS lookup for a given domain and parse registrar and dates.
- */
-export async function lookupWhois(domainName: string): Promise<WhoisResult> {
-  const cleanDomain = domainName.toLowerCase().trim().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+const defaultWhoisRunner: WhoisRunner = async (cleanDomain) => {
+  const { stdout } = await execFileAsync("whois", [cleanDomain], {
+    timeout: 10_000,
+    maxBuffer: 1024 * 512,
+  });
+  return stdout;
+};
+
+export async function lookupWhois(
+  domainName: string,
+  runner: WhoisRunner = defaultWhoisRunner,
+): Promise<WhoisResult> {
+  const cleanDomain = domainName
+    .toLowerCase()
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?/, "")
+    .split("/")[0];
+
+  if (!DOMAIN_REGEX.test(cleanDomain)) {
+    return {
+      domain: cleanDomain,
+      matchedRegistrar: null,
+      rawRegistrar: null,
+      expiresAt: null,
+      createdAt: null,
+      success: false,
+      error: "Format nama domain tidak valid.",
+    };
+  }
 
   try {
-    const { stdout } = await execAsync(`whois ${cleanDomain}`, {
-      timeout: 10000,
-      maxBuffer: 1024 * 512,
-    });
+    const raw = await runner(cleanDomain);
+    const domainSection = raw.includes("Domain Name:")
+      ? raw.slice(raw.indexOf("Domain Name:"))
+      : raw;
 
-    const raw = stdout;
-    const domainSection = raw.includes("Domain Name:") ? raw.slice(raw.indexOf("Domain Name:")) : raw;
-
-    // 1. Expiry Date
     const expiryMatch =
       domainSection.match(
-        /(?:Registry Expiry Date|Registrar Registration Expiration Date|Expiration Date|Registry Expiry|paid-till|expire-date|renewal date):\s*([^\r\n]+)/i
+        /(?:Registry Expiry Date|Registrar Registration Expiration Date|Expiration Date|Registry Expiry|paid-till|expire-date|renewal date):\s*([^\r\n]+)/i,
       ) ||
       raw.match(
-        /(?:Registry Expiry Date|Registrar Registration Expiration Date|Expiration Date|paid-till|expire-date):\s*([^\r\n]+)/i
+        /(?:Registry Expiry Date|Registrar Registration Expiration Date|Expiration Date|paid-till|expire-date):\s*([^\r\n]+)/i,
       );
 
     let expiresAt: string | null = null;
@@ -60,9 +86,8 @@ export async function lookupWhois(domainName: string): Promise<WhoisResult> {
       }
     }
 
-    // 2. Creation / Register Date
     const creationMatch = domainSection.match(
-      /(?:Creation Date|Created Date|Created on|Registration Date|Registration Time):\s*([^\r\n]+)/i
+      /(?:Creation Date|Created Date|Created on|Registration Date|Registration Time):\s*([^\r\n]+)/i,
     );
 
     let createdAt: string | null = null;
@@ -73,7 +98,6 @@ export async function lookupWhois(domainName: string): Promise<WhoisResult> {
       }
     }
 
-    // 3. Registrar
     const regMatch =
       domainSection.match(/(?:Registrar:|Sponsoring Registrar:|Registrar Name:)\s*([^\r\n]+)/i) ||
       raw.match(/(?:Registrar:|Sponsoring Registrar:)\s*([^\r\n]+)/i);
@@ -89,8 +113,9 @@ export async function lookupWhois(domainName: string): Promise<WhoisResult> {
         }
       }
       if (!matchedRegistrar) {
-        // Fallback: clean up raw registrar
-        matchedRegistrar = rawRegistrar.replace(/,?\s*(Inc\.|LLC|Ltd\.|GmbH|Operations|UAB).*$/i, "").trim();
+        matchedRegistrar = rawRegistrar
+          .replace(/,?\s*(Inc\.|LLC|Ltd\.|GmbH|Operations|UAB).*$/i, "")
+          .trim();
       }
     }
 
@@ -102,7 +127,7 @@ export async function lookupWhois(domainName: string): Promise<WhoisResult> {
       createdAt,
       success: !!(matchedRegistrar || expiresAt),
     };
-  } catch (err: any) {
+  } catch (err) {
     return {
       domain: cleanDomain,
       matchedRegistrar: null,
@@ -110,7 +135,38 @@ export async function lookupWhois(domainName: string): Promise<WhoisResult> {
       expiresAt: null,
       createdAt: null,
       success: false,
-      error: err.message || "Gagal melakukan lookup WHOIS",
+      error: err instanceof Error ? err.message : "Gagal melakukan lookup WHOIS",
     };
   }
+}
+
+export async function applyWhoisLookupToDomain(
+  domainId: string,
+  runner: WhoisRunner = defaultWhoisRunner,
+) {
+  const domain = await prisma.domain.findUnique({ where: { id: domainId } });
+  if (!domain) {
+    throw new Error("Domain tidak ditemukan");
+  }
+
+  const whois = await lookupWhois(domain.name, runner);
+  if (!whois.success) {
+    return { domain, whois, updated: false };
+  }
+
+  const updateData: { registrar?: string; expiresAt?: Date; createdAt?: Date } = {};
+  if (whois.matchedRegistrar) updateData.registrar = whois.matchedRegistrar;
+  if (whois.expiresAt) updateData.expiresAt = new Date(whois.expiresAt);
+  if (whois.createdAt) updateData.createdAt = new Date(whois.createdAt);
+
+  if (Object.keys(updateData).length === 0) {
+    return { domain, whois, updated: false };
+  }
+
+  const updated = await prisma.domain.update({
+    where: { id: domainId },
+    data: updateData,
+  });
+
+  return { domain: updated, whois, updated: true };
 }
