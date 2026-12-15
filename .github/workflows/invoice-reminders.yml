@@ -1,0 +1,23 @@
+name: Invoice Due Reminders
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 08:00 WIB daily
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Schedule invoice due reminders
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing APP_URL or CRON_SECRET"
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/invoice-reminders" >/dev/null

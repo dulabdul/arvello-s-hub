@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/modules/Topbar";
+import { SendInvoiceEmailModal } from "@/components/modules/SendInvoiceEmailModal";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
@@ -28,6 +29,7 @@ import {
   Building,
   Calendar,
   Loader2,
+  Mail,
 } from "lucide-react";
 
 function InvoicesContent() {
@@ -58,6 +60,7 @@ function InvoicesContent() {
   const [markingPaid, setMarkingPaid] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [invoiceToDelete, setInvoiceToDelete] = useState<InvoiceData | null>(null);
+  const [invoiceToEmail, setInvoiceToEmail] = useState<InvoiceData | null>(null);
 
   const openCreateModal = React.useCallback((
     projList: ProjectData[],
@@ -495,6 +498,14 @@ function InvoicesContent() {
                           >
                             PDF
                           </Button>
+                          <Button
+                            onClick={() => setInvoiceToEmail(inv)}
+                            size="sm"
+                            variant="outline"
+                            icon={<Mail className="w-3.5 h-3.5" />}
+                          >
+                            Kirim
+                          </Button>
 
                           {!isPaid ? (
                             <Button
@@ -584,6 +595,15 @@ function InvoicesContent() {
                           icon={<FileDown className="w-4 h-4" />}
                         >
                           PDF
+                        </Button>
+                        <Button
+                          onClick={() => setInvoiceToEmail(inv)}
+                          size="sm"
+                          variant="outline"
+                          className="min-h-[40px] px-3 text-xs"
+                          icon={<Mail className="w-4 h-4" />}
+                        >
+                          Kirim
                         </Button>
 
                         {!isPaid ? (
@@ -812,6 +832,13 @@ function InvoicesContent() {
           </div>
         </form>
       </Modal>
+
+      {/* Modal Kirim Email Invoice */}
+      <SendInvoiceEmailModal
+        invoice={invoiceToEmail}
+        onClose={() => setInvoiceToEmail(null)}
+        onQueued={fetchData}
+      />
 
       {/* Confirmation Modal Hapus Invoice */}
       <ConfirmModal

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deliverPending } from "@/lib/services/email/delivery";
+import { processInvoiceMailDeliveries } from "@/lib/services/invoice/mail";
 
 export async function POST(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await deliverPending(new Date(), { batchSize: 20 });
+    const result = await processInvoiceMailDeliveries(new Date(), { batchSize: 20 });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     console.error("Failed to process email deliveries:", error instanceof Error ? error.name : "UnknownError");
