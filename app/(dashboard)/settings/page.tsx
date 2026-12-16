@@ -11,7 +11,7 @@ export default function SettingsPage() {
         title="Pengaturan Platform"
         subtitle="Konfigurasi database Supabase dan preferensi command center"
       />
-      <div className="p-6 max-w-4xl mx-auto w-full space-y-6">
+      <div className="p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-4 sm:space-y-6">
         {/* Supabase Connection Status Card */}
         <Card>
           <CardHeader

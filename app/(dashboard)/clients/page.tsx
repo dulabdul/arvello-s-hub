@@ -167,20 +167,24 @@ export default function ClientsPage() {
         subtitle="Kelola direktori kontak klien dan perusahaan partner"
         actions={
           <div className="flex items-center gap-2">
-            <DataExportMenu entity="clients" />
+            <div className="hidden sm:block">
+              <DataExportMenu entity="clients" />
+            </div>
             <Button
               onClick={openCreateModal}
               size="sm"
               variant="primary"
               icon={<Plus className="w-4 h-4" />}
+              className="whitespace-nowrap"
             >
-              Klien Baru
+              <span className="sm:hidden">Baru</span>
+              <span className="hidden sm:inline">Klien Baru</span>
             </Button>
           </div>
         }
       />
 
-      <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
+      <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-4 sm:space-y-6">
         {/* Search & Actions toolbar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="relative w-full sm:w-80">

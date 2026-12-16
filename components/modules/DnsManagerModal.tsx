@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Button } from "@/components/ui/Button";
@@ -29,27 +29,42 @@ export function DnsManagerModal({ domainId, domainName, isOpen, onClose }: DnsMa
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [recordToDelete, setRecordToDelete] = useState<DnsRecord | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  const fetchRecords = async () => {
+  const fetchRecords = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/domains/${domainId}/dns`);
+      const res = await fetch(`/api/domains/${domainId}/dns`, { signal: controller.signal });
       const data = await res.json();
+      if (controller.signal.aborted) return;
       if (!res.ok) throw new Error(data.error || "Gagal memuat DNS");
       setRecords(Array.isArray(data) ? data : []);
     } catch (err: any) {
+      if (err?.name === "AbortError") return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [domainId]);
 
   useEffect(() => {
     if (isOpen && domainId) {
-      fetchRecords();
+      setRecords([]);
+      setError("");
+      void fetchRecords();
+    } else {
+      abortRef.current?.abort();
     }
-  }, [isOpen, domainId]);
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [isOpen, domainId, fetchRecords]);
 
   const confirmDeleteRecord = async () => {
     if (!recordToDelete) return;

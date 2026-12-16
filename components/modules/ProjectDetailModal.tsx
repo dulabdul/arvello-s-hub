@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -38,32 +38,56 @@ export function ProjectDetailModal({ project, onClose }: ProjectDetailModalProps
   const [newDueDate, setNewDueDate] = useState("");
   const [newNote, setNewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
 
   const loadDetails = useCallback(async (projectId: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
       const [tasksRes, actRes] = await Promise.all([
-        fetch(`/api/projects/${projectId}/tasks`),
-        fetch(`/api/projects/${projectId}/activities`),
+        fetch(`/api/projects/${projectId}/tasks`, { signal: controller.signal }),
+        fetch(`/api/projects/${projectId}/activities`, { signal: controller.signal }),
       ]);
+      if (controller.signal.aborted) return;
       if (tasksRes.ok) {
         const data = await tasksRes.json();
-        setTasks(data.tasks ?? []);
-        setProgress(data.progress ?? { total: 0, completed: 0, percent: 0, nextDueDate: null });
+        if (!controller.signal.aborted) {
+          setTasks(data.tasks ?? []);
+          setProgress(data.progress ?? { total: 0, completed: 0, percent: 0, nextDueDate: null });
+        }
       }
       if (actRes.ok) {
         const data = await actRes.json();
-        setActivities(data.activities ?? []);
+        if (!controller.signal.aborted) {
+          setActivities(data.activities ?? []);
+        }
       }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (project) {
-      loadDetails(project.id);
+    if (!project) {
+      abortRef.current?.abort();
+      setTasks([]);
+      setActivities([]);
+      setProgress({ total: 0, completed: 0, percent: 0, nextDueDate: null });
+      return;
     }
+    setTasks([]);
+    setActivities([]);
+    setProgress({ total: 0, completed: 0, percent: 0, nextDueDate: null });
+    void loadDetails(project.id);
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [project, loadDetails]);
 
   if (!project) return null;

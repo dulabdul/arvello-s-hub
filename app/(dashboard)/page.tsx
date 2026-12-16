@@ -90,14 +90,14 @@ export default function DashboardPage() {
         title="Dashboard Utama"
         subtitle="Ringkasan performa dan pekerjaan aktif Anda"
         actions={
-          <div className="flex items-center gap-2">
-            <Link href="/projects">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Link href="/projects" className="hidden sm:inline-flex">
               <Button size="sm" variant="outline" icon={<Plus className="w-3.5 h-3.5" />}>
                 Proyek
               </Button>
             </Link>
             <Link href="/invoices">
-              <Button size="sm" variant="primary" icon={<Plus className="w-3.5 h-3.5" />}>
+              <Button size="sm" variant="primary" icon={<Plus className="w-3.5 h-3.5" />} className="whitespace-nowrap">
                 Invoice
               </Button>
             </Link>

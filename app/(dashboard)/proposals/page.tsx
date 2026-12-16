@@ -70,14 +70,15 @@ export default function ProposalsPage() {
         subtitle="Kelola dan kirim proposal penawaran ke prospek atau klien."
         actions={
           <Link href="/proposals/new">
-            <Button variant="primary" className="flex items-center gap-2">
-              <Plus className="w-4 h-4" /> Buat Proposal Baru
+            <Button size="sm" variant="primary" icon={<Plus className="w-4 h-4" />} className="whitespace-nowrap">
+              <span className="sm:hidden">Buat</span>
+              <span className="hidden sm:inline">Buat Proposal Baru</span>
             </Button>
           </Link>
         }
       />
 
-      <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
+      <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-4 sm:space-y-6">
         {loading ? (
           <div className="text-center py-10 text-slate-500">Memuat data...</div>
         ) : proposals.length === 0 ? (

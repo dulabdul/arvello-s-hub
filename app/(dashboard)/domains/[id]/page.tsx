@@ -126,13 +126,13 @@ export default function DomainDnsPage() {
         title="Pengelolaan DNS"
         subtitle={domainName ? `Domain: ${domainName}` : "Loading..."}
         actions={
-          <Button variant="outline" onClick={() => router.push("/domains")}>
-            <ArrowLeft className="w-4 h-4 mr-2" /> Kembali
+          <Button size="sm" variant="outline" onClick={() => router.push("/domains")} className="whitespace-nowrap">
+            <ArrowLeft className="w-4 h-4 mr-1.5" /> Kembali
           </Button>
         }
       />
 
-      <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
+      <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-4 sm:space-y-6">
         {error && (
           <div className="p-4 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
             {error}

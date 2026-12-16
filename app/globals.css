@@ -20,14 +20,14 @@
 
   @media (display-mode: standalone) {
     :root {
-      --pwa-safe-top: max(env(safe-area-inset-top, 0px), 20px);
+      --pwa-safe-top: max(calc(env(safe-area-inset-top, 0px) + 14px), 24px);
     }
   }
 
   @supports (-webkit-touch-callout: none) {
-    @media (display-mode: standalone) and (min-height: 780px) {
+    @media (display-mode: standalone) {
       :root {
-        --pwa-safe-top: max(env(safe-area-inset-top, 0px), 56px);
+        --pwa-safe-top: max(calc(env(safe-area-inset-top, 0px) + 14px), 72px);
       }
     }
   }

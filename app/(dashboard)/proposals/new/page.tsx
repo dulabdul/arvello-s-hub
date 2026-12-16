@@ -121,28 +121,35 @@ export default function NewProposalPage() {
         title="Buat Proposal Baru"
         subtitle={`Langkah ${step} dari 3`}
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => router.push("/proposals")} disabled={saving}>Batal</Button>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Button size="sm" variant="outline" onClick={() => router.push("/proposals")} disabled={saving} className="whitespace-nowrap">
+              Batal
+            </Button>
             {step < 3 ? (
-              <Button variant="primary" onClick={() => setStep(step + 1)}>
-                Selanjutnya <ArrowRight className="w-4 h-4 ml-2" />
+              <Button size="sm" variant="primary" onClick={() => setStep(step + 1)} className="whitespace-nowrap">
+                <span className="sm:hidden">Lanjut</span>
+                <span className="hidden sm:inline">Selanjutnya</span>
+                <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
             ) : (
               <Button
+                size="sm"
                 variant="primary"
                 onClick={handleSave}
                 loading={saving}
                 loadingText="Menyimpan..."
-                icon={<CheckCircle2 className="w-4 h-4 mr-1" />}
+                icon={<CheckCircle2 className="w-4 h-4" />}
+                className="whitespace-nowrap"
               >
-                Simpan & Selesai
+                <span className="sm:hidden">Simpan</span>
+                <span className="hidden sm:inline">Simpan &amp; Selesai</span>
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="p-6 max-w-4xl mx-auto w-full">
+      <div className="p-4 sm:p-6 max-w-4xl mx-auto w-full">
         {step === 1 && (
           <Card className="p-6 space-y-6">
             <h2 className="text-xl font-semibold">1. Informasi Dasar</h2>

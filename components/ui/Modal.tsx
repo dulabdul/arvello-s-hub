@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+
+const modalStack: string[] = [];
 
 interface ModalProps {
   isOpen: boolean;
@@ -22,34 +24,48 @@ export function Modal({
   maxWidth = "md",
 }: ModalProps) {
   const [mounted, setMounted] = useState(false);
+  const modalId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !mounted) return;
 
+    modalStack.push(modalId);
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
-    dialogRef.current?.focus();
+
+    if (dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+      dialogRef.current.focus({ preventScroll: true });
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && modalStack[modalStack.length - 1] === modalId) {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = "unset";
+      const idx = modalStack.lastIndexOf(modalId);
+      if (idx !== -1) modalStack.splice(idx, 1);
+      if (modalStack.length === 0) {
+        document.body.style.overflow = "";
+      }
       window.removeEventListener("keydown", handleKeyDown);
-      previousFocusRef.current?.focus?.();
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, mounted, modalId]);
 
   if (!isOpen || !mounted) return null;
 
@@ -75,7 +91,7 @@ export function Modal({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-dialog-title"
+        aria-labelledby={modalId}
         className={`relative w-full ${maxWidths[maxWidth]} max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 sm:p-6 z-10 
           animate-in fade-in zoom-in-95 duration-200 
           max-h-[90dvh] flex flex-col min-w-0 overflow-hidden my-auto focus:outline-none`}
@@ -84,7 +100,7 @@ export function Modal({
         <div className="flex items-start justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex-1 min-w-0 pr-1">
             <h3
-              id="modal-dialog-title"
+              id={modalId}
               className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 truncate"
             >
               {title}
