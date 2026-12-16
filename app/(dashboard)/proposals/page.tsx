@@ -28,16 +28,22 @@ interface ProposalData {
 export default function ProposalsPage() {
   const [proposals, setProposals] = useState<ProposalData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [proposalToDelete, setProposalToDelete] = useState<ProposalData | null>(null);
 
   async function fetchProposals() {
     try {
       const res = await fetch("/api/proposals");
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(data)) {
+        throw new Error(data?.error || "Gagal memuat data proposal");
+      }
+      setLoadFailed(false);
       setProposals(data);
     } catch (err) {
       console.error(err);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -79,9 +85,27 @@ export default function ProposalsPage() {
       />
 
       <div className="p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-4 sm:space-y-6">
-        {loading ? (
-          <div className="text-center py-10 text-slate-500">Memuat data...</div>
-        ) : proposals.length === 0 ? (
+        {loadFailed && !proposals.length && !loading && (
+          <div role="alert" className="p-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 flex items-center justify-between gap-3 text-sm text-rose-700 dark:text-rose-300">
+            <span>Daftar proposal gagal dimuat.</span>
+            <Button size="sm" variant="outline" onClick={fetchProposals}>
+              Coba Lagi
+            </Button>
+          </div>
+        )}
+        {loading && !proposals.length ? (
+          <div className="space-y-3 animate-pulse">
+            {[...Array(4)].map((_, idx) => (
+              <div key={idx} className="rounded-xl border border-brand-border bg-brand-surface p-4 flex items-center justify-between gap-4">
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-48 rounded bg-slate-200 dark:bg-slate-700/60" />
+                  <div className="h-3 w-32 rounded bg-slate-100 dark:bg-slate-800" />
+                </div>
+                <div className="h-6 w-24 rounded bg-slate-200 dark:bg-slate-700/60 shrink-0" />
+              </div>
+            ))}
+          </div>
+        ) : loadFailed && !proposals.length ? null : proposals.length === 0 ? (
           <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-800">
             <FileText className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
             <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100">Belum ada proposal</h3>

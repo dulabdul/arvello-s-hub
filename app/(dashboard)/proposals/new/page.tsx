@@ -39,9 +39,11 @@ export default function NewProposalPage() {
 
   useEffect(() => {
     fetch("/api/clients")
-      .then(res => res.json())
-      .then(data => setClients(data))
-      .catch(err => console.error(err));
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setClients(data);
+      })
+      .catch((err) => console.error(err));
   }, []);
 
   // Pricing Logic

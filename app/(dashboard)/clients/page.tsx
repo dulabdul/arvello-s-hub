@@ -29,6 +29,7 @@ export default function ClientsPage() {
   const cachedClients = getCached<ClientData[]>("/api/clients");
   const [clients, setClients] = useState<ClientData[]>(cachedClients ?? []);
   const [loading, setLoading] = useState(!cachedClients);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [clientToDelete, setClientToDelete] = useState<ClientData | null>(null);
@@ -49,11 +50,16 @@ export default function ClientsPage() {
   const fetchClients = async () => {
     try {
       const res = await fetch("/api/clients");
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(data)) {
+        throw new Error(data?.error || "Gagal memuat data klien");
+      }
       setCached("/api/clients", data);
+      setLoadFailed(false);
       setClients(data);
     } catch (err) {
       console.error(err);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -202,10 +208,26 @@ export default function ClientsPage() {
           </span>
         </div>
 
+        {loadFailed && !clients.length && !loading && (
+          <div role="alert" className="p-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 flex items-center justify-between gap-3 text-sm text-rose-700 dark:text-rose-300">
+            <span>Daftar klien gagal dimuat.</span>
+            <Button size="sm" variant="outline" onClick={fetchClients}>
+              Coba Lagi
+            </Button>
+          </div>
+        )}
         {/* Clients Table / Cards */}
-        {loading ? (
-          <div className="p-12 text-center text-slate-400 text-sm">Memuat data klien...</div>
-        ) : filtered.length === 0 ? (
+        {loading && !clients.length ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+            {[...Array(6)].map((_, idx) => (
+              <div key={idx} className="rounded-xl border border-brand-border bg-brand-surface p-5 space-y-3">
+                <div className="h-5 w-36 rounded bg-slate-200 dark:bg-slate-700/60" />
+                <div className="h-3.5 w-28 rounded bg-slate-100 dark:bg-slate-800" />
+                <div className="h-3.5 w-44 rounded bg-slate-100 dark:bg-slate-800" />
+              </div>
+            ))}
+          </div>
+        ) : loadFailed && !clients.length ? null : filtered.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center max-w-md mx-auto space-y-4">
             <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 flex items-center justify-center mx-auto">
               <Users className="w-6 h-6" />

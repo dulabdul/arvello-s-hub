@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import DashboardLoading from "../loading";
 import { Topbar } from "@/components/modules/Topbar";
 import { DataExportMenu } from "@/components/modules/DataExportMenu";
 import { ProjectPublicationModal } from "@/components/modules/ProjectPublicationModal";
@@ -47,12 +49,18 @@ const KANBAN_COLUMNS: { status: ProjectStatus; label: string; colorClass: string
   { status: "COMPLETED", label: "Selesai", colorClass: "border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20" },
 ];
 
-export default function ProjectsPage() {
+function ProjectsContent() {
+  const searchParams = useSearchParams();
+  const actionParam = searchParams.get("action");
+  const clientIdParam = searchParams.get("clientId");
+  const handledActionRef = useRef(false);
+
   const cachedProjects = getCached<ProjectData[]>("/api/projects");
   const cachedClients = getCached<ClientData[]>("/api/clients");
   const [projects, setProjects] = useState<ProjectData[]>(cachedProjects ?? []);
   const [clients, setClients] = useState<ClientData[]>(cachedClients ?? []);
   const [loading, setLoading] = useState(!cachedProjects);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [viewMode, setViewMode] = useState<"kanban" | "table">("kanban");
   const [searchQuery, setSearchQuery] = useState("");
   const [hideCompleted, setHideCompleted] = useState(false);
@@ -91,15 +99,40 @@ export default function ProjectsPage() {
         fetch("/api/clients"),
       ]);
       const [projData, clientData] = await Promise.all([
-        projRes.json(),
-        clientRes.json(),
+        projRes.json().catch(() => null),
+        clientRes.json().catch(() => null),
       ]);
+      if (!projRes.ok || !Array.isArray(projData)) {
+        throw new Error(projData?.error || "Gagal memuat data proyek");
+      }
+      const safeClients = clientRes.ok && Array.isArray(clientData) ? clientData : [];
       setCached("/api/projects", projData);
-      setCached("/api/clients", clientData);
+      if (clientRes.ok && Array.isArray(clientData)) {
+        setCached("/api/clients", safeClients);
+      }
+      setLoadFailed(false);
       setProjects(projData);
-      setClients(clientData);
+      setClients(safeClients);
+
+      if (actionParam === "new" && !handledActionRef.current) {
+        handledActionRef.current = true;
+        setEditingProject(null);
+        setFormData({
+          clientId: clientIdParam || safeClients[0]?.id || "",
+          name: "",
+          description: "",
+          status: "LEAD",
+          contractType: "FIXED",
+          value: 0,
+          startDate: new Date().toISOString().split("T")[0],
+          deadline: "",
+        });
+        setFormError("");
+        setIsModalOpen(true);
+      }
     } catch (err) {
       console.error(err);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -234,11 +267,12 @@ export default function ProjectsPage() {
   };
 
   const filteredProjects = projects.filter(p => {
+    const matchClient = clientIdParam ? p.clientId === clientIdParam : true;
     const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                         (p.clientName && p.clientName.toLowerCase().includes(searchQuery.toLowerCase())) ||
                         (p.clientCompany && p.clientCompany.toLowerCase().includes(searchQuery.toLowerCase()));
     const matchStatus = hideCompleted ? !["COMPLETED", "CANCELLED"].includes(p.status) : true;
-    return matchSearch && matchStatus;
+    return matchClient && matchSearch && matchStatus;
   });
 
   return (
@@ -360,9 +394,25 @@ export default function ProjectsPage() {
           </div>
         )}
 
-        {loading ? (
-          <div className="p-12 text-center text-slate-400 text-sm">Memuat data proyek...</div>
-        ) : projects.length === 0 ? (
+        {loadFailed && !projects.length && !loading && (
+          <div role="alert" className="p-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 flex items-center justify-between gap-3 text-sm text-rose-700 dark:text-rose-300">
+            <span>Daftar proyek gagal dimuat.</span>
+            <Button size="sm" variant="outline" onClick={fetchData}>
+              Coba Lagi
+            </Button>
+          </div>
+        )}
+        {loading && !projects.length ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 animate-pulse">
+            {[...Array(5)].map((_, idx) => (
+              <div key={idx} className="rounded-xl border border-brand-border bg-brand-surface p-3 space-y-3 min-h-[260px]">
+                <div className="h-5 w-24 rounded bg-slate-200 dark:bg-slate-700/60" />
+                <div className="h-24 rounded-lg bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-24 rounded-lg bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            ))}
+          </div>
+        ) : loadFailed && !projects.length ? null : projects.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center max-w-md mx-auto space-y-4 my-auto">
             <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 flex items-center justify-center mx-auto">
               <Briefcase className="w-6 h-6" />
@@ -916,5 +966,13 @@ export default function ProjectsPage() {
         loading={!!deletingId}
       />
     </div>
+  );
+}
+
+export default function ProjectsPage() {
+  return (
+    <Suspense fallback={<DashboardLoading />}>
+      <ProjectsContent />
+    </Suspense>
   );
 }

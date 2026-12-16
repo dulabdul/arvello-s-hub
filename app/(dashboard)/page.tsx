@@ -126,12 +126,16 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <p className="text-2xl font-bold text-brand-text">
-                  {loading ? "..." : data?.activeProjectsCount}
-                </p>
+                <div className="text-2xl font-bold text-brand-text">
+                  {loading && !data ? (
+                    <div className="h-8 w-14 rounded-md bg-slate-200 dark:bg-slate-700/60 animate-pulse" />
+                  ) : (
+                    data?.activeProjectsCount ?? 0
+                  )}
+                </div>
                 <p className="text-xs text-brand-muted mt-1 flex items-center gap-1">
                   <Clock className="w-3 h-3 text-brand-primary" />
-                  Dalam pengerjaan & negosiasi
+                  Dalam pengerjaan &amp; negosiasi
                 </p>
               </div>
             </Card>
@@ -147,11 +151,17 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <p className="text-2xl font-bold text-brand-text">
-                  {loading ? "..." : formatCurrency(data?.unpaidInvoicesAmount || 0)}
-                </p>
+                <div className="text-2xl font-bold text-brand-text">
+                  {loading && !data ? (
+                    <div className="h-8 w-32 rounded-md bg-slate-200 dark:bg-slate-700/60 animate-pulse" />
+                  ) : (
+                    formatCurrency(data?.unpaidInvoicesAmount || 0)
+                  )}
+                </div>
                 <p className="text-xs text-brand-warning mt-1 font-medium">
-                  {data?.unpaidInvoicesCount} invoice menunggu pembayaran
+                  {loading && !data
+                    ? "Memuat status tagihan..."
+                    : `${data?.unpaidInvoicesCount ?? 0} invoice menunggu pembayaran`}
                 </p>
               </div>
             </Card>
@@ -167,9 +177,13 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <p className="text-2xl font-bold text-brand-success">
-                  {loading ? "..." : formatCurrency(data?.netProfitAmount || 0)}
-                </p>
+                <div className="text-2xl font-bold text-brand-success">
+                  {loading && !data ? (
+                    <div className="h-8 w-32 rounded-md bg-slate-200 dark:bg-slate-700/60 animate-pulse" />
+                  ) : (
+                    formatCurrency(data?.netProfitAmount || 0)
+                  )}
+                </div>
                 <p className="text-xs text-brand-muted mt-1">Pemasukan dikurangi pengeluaran</p>
               </div>
             </Card>
@@ -185,9 +199,13 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div>
-                <p className="text-2xl font-bold text-brand-text">
-                  {loading ? "..." : data?.totalClients}
-                </p>
+                <div className="text-2xl font-bold text-brand-text">
+                  {loading && !data ? (
+                    <div className="h-8 w-14 rounded-md bg-slate-200 dark:bg-slate-700/60 animate-pulse" />
+                  ) : (
+                    data?.totalClients ?? 0
+                  )}
+                </div>
                 <p className="text-xs text-brand-muted mt-1">Klien dengan proyek atau tagihan aktif</p>
               </div>
             </Card>
@@ -216,7 +234,17 @@ export default function DashboardPage() {
 
             <Card className="p-0 overflow-hidden">
               <div className="divide-y divide-brand-border">
-                {data?.recentProjects && data.recentProjects.length > 0 ? (
+                {loading && !data ? (
+                  [...Array(3)].map((_, idx) => (
+                    <div key={idx} className="p-4 flex items-center justify-between gap-4 animate-pulse">
+                      <div className="space-y-2 flex-1">
+                        <div className="h-4 w-44 rounded bg-slate-200 dark:bg-slate-700/60" />
+                        <div className="h-3 w-32 rounded bg-slate-100 dark:bg-slate-800" />
+                      </div>
+                      <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-700/60 shrink-0" />
+                    </div>
+                  ))
+                ) : data?.recentProjects && data.recentProjects.length > 0 ? (
                   data.recentProjects.map((p) => {
                     const statusMeta = PROJECT_STATUS_MAP[p.status as keyof typeof PROJECT_STATUS_MAP];
                     return (
@@ -257,7 +285,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-brand-muted mb-4 max-w-xs">
                       Buat proyek pertama Anda untuk mulai melacak pekerjaan.
                     </p>
-                    <Link href="/projects/new">
+                    <Link href="/projects?action=new">
                       <Button size="sm" variant="primary">
                         + Proyek Baru
                       </Button>
@@ -288,7 +316,17 @@ export default function DashboardPage() {
 
             <Card className="p-0 overflow-hidden">
               <div className="divide-y divide-brand-border">
-                {data?.recentInvoices && data.recentInvoices.length > 0 ? (
+                {loading && !data ? (
+                  [...Array(3)].map((_, idx) => (
+                    <div key={idx} className="p-4 flex items-center justify-between gap-3 animate-pulse">
+                      <div className="space-y-2 flex-1">
+                        <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-700/60" />
+                        <div className="h-3 w-40 rounded bg-slate-100 dark:bg-slate-800" />
+                      </div>
+                      <div className="h-8 w-16 rounded-lg bg-slate-100 dark:bg-slate-800 shrink-0" />
+                    </div>
+                  ))
+                ) : data?.recentInvoices && data.recentInvoices.length > 0 ? (
                   data.recentInvoices.map((inv) => {
                     const statusMeta = INVOICE_STATUS_MAP[inv.status as keyof typeof INVOICE_STATUS_MAP];
                     const isPaid = inv.status === "PAID";
@@ -345,7 +383,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-brand-muted mb-4 max-w-xs">
                       Saat ini tidak ada invoice yang harus dibayar oleh klien.
                     </p>
-                    <Link href="/invoices/new">
+                    <Link href="/invoices?action=new">
                       <Button size="sm" variant="outline">
                         Buat Invoice
                       </Button>

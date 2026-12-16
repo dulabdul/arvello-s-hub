@@ -46,18 +46,19 @@ export default function DomainDnsPage() {
     try {
       // Get domain details to display name
       const domRes = await fetch("/api/domains");
-      const domData = await domRes.json();
-      const domain = domData.find((d: any) => d.id === domainId);
+      const domData = await domRes.json().catch(() => null);
+      const domain = domRes.ok && Array.isArray(domData) ? domData.find((d: any) => d.id === domainId) : null;
       if (domain) setDomainName(domain.name);
 
       // Get DNS records
       const dnsRes = await fetch(`/api/domains/${domainId}/dns`);
-      const dnsData = await dnsRes.json();
-      
-      if (dnsRes.ok) {
+      const dnsData = await dnsRes.json().catch(() => null);
+
+      if (dnsRes.ok && Array.isArray(dnsData)) {
         setRecords(dnsData);
       } else {
-        setError(dnsData.error || "Gagal mengambil data DNS");
+        setRecords([]);
+        setError(dnsData?.error || "Gagal mengambil data DNS");
       }
     } catch (err: any) {
       setError(err.message);

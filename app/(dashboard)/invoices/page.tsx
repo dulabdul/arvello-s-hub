@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import DashboardLoading from "../loading";
 import { Topbar } from "@/components/modules/Topbar";
 import { DataExportMenu } from "@/components/modules/DataExportMenu";
 import { SendInvoiceEmailModal } from "@/components/modules/SendInvoiceEmailModal";
@@ -39,6 +40,8 @@ function InvoicesContent() {
   const searchParams = useSearchParams();
   const preselectedProjectId = searchParams.get("projectId");
   const preselectedClientId = searchParams.get("clientId");
+  const actionParam = searchParams.get("action");
+  const handledActionRef = React.useRef(false);
 
   const cachedInvoices = getCached<InvoiceData[]>("/api/invoices");
   const cachedClients = getCached<ClientData[]>("/api/clients");
@@ -130,9 +133,13 @@ function InvoicesContent() {
       setClients(clientData);
       setProjects(projData);
 
-      // Auto-open modal if navigated with projectId query
-      if (preselectedProjectId && preselectedClientId) {
+      // Auto-open modal if navigated with projectId or action=new query
+      if (preselectedProjectId && preselectedClientId && !handledActionRef.current) {
+        handledActionRef.current = true;
         openCreateModal(projData, preselectedClientId, preselectedProjectId);
+      } else if (actionParam === "new" && !handledActionRef.current) {
+        handledActionRef.current = true;
+        openCreateModal(projData, clientData[0]?.id);
       }
       const targetInvoiceId = searchParams.get("invoiceId");
       if (targetInvoiceId) {
@@ -144,7 +151,7 @@ function InvoicesContent() {
     } finally {
       setLoading(false);
     }
-  }, [preselectedProjectId, preselectedClientId, openCreateModal]);
+  }, [preselectedProjectId, preselectedClientId, actionParam, openCreateModal, searchParams]);
 
   useEffect(() => {
     fetchData();
@@ -400,8 +407,18 @@ function InvoicesContent() {
             </button>
           </div>
         )}
-        {loading ? (
-          <div className="p-12 text-center text-slate-400 text-sm">Memuat data invoice...</div>
+        {loading && !invoices.length ? (
+          <div className="space-y-3 animate-pulse">
+            {[...Array(4)].map((_, idx) => (
+              <div key={idx} className="rounded-2xl border border-brand-border bg-brand-surface p-4 flex items-center justify-between gap-4">
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-36 rounded bg-slate-200 dark:bg-slate-700/60" />
+                  <div className="h-3 w-48 rounded bg-slate-100 dark:bg-slate-800" />
+                </div>
+                <div className="h-6 w-24 rounded bg-slate-200 dark:bg-slate-700/60 shrink-0" />
+              </div>
+            ))}
+          </div>
         ) : loadFailed && !invoices.length ? null : filtered.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center max-w-md mx-auto space-y-4">
             <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 flex items-center justify-center mx-auto">
@@ -911,7 +928,7 @@ function InvoicesContent() {
 
 export default function InvoicesPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-slate-400 text-sm">Memuat...</div>}>
+    <Suspense fallback={<DashboardLoading />}>
       <InvoicesContent />
     </Suspense>
   );

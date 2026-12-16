@@ -1,7 +1,8 @@
-"use client"; // Error components must be Client Components
+"use client";
 
 import { useEffect } from "react";
-import { AlertCircle } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, RefreshCw, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 export default function DashboardError({
@@ -16,27 +17,34 @@ export default function DashboardError({
   }, [error]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
-      <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mb-6">
+    <div className="flex flex-col items-center justify-center min-h-[70vh] px-4 text-center">
+      <div className="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 text-brand-danger rounded-full flex items-center justify-center mb-5">
         <AlertCircle className="w-8 h-8" />
       </div>
-      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-2">
-        Oops! Terjadi Kesalahan
+      <h2 className="text-2xl font-bold font-serif text-brand-text mb-2">
+        Gagal Memuat Halaman
       </h2>
-      <p className="text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto">
-        Kami kesulitan memuat data halaman ini. Ini biasanya terjadi jika ada masalah pada koneksi database (Supabase) atau kredensial di file <code>.env</code> Anda tidak valid.
+      <p className="text-sm text-brand-muted mb-6 max-w-md mx-auto leading-relaxed">
+        Terjadi kendala saat mengambil atau menampilkan data dashboard. Coba muat ulang halaman atau kembali ke ringkasan utama.
       </p>
-      
-      <div className="bg-slate-100 dark:bg-slate-800 p-4 rounded-lg mb-8 max-w-lg w-full text-left overflow-auto border border-slate-200 dark:border-slate-700">
-        <p className="text-sm font-mono text-slate-700 dark:text-slate-300">
-          {error.message || "Unknown error occurred"}
-        </p>
-      </div>
 
-      <div className="flex gap-4">
-        <Button onClick={() => reset()} variant="primary">
+      {error?.digest && (
+        <div className="bg-brand-surface px-3.5 py-2 rounded-lg mb-6 border border-brand-border">
+          <p className="text-xs font-mono text-brand-muted">
+            Kode Referensi: {error.digest}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Button onClick={() => reset()} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>
           Coba Lagi
         </Button>
+        <Link href="/">
+          <Button variant="outline" icon={<LayoutDashboard className="w-4 h-4" />}>
+            Kembali ke Dashboard
+          </Button>
+        </Link>
       </div>
     </div>
   );
