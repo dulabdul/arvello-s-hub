@@ -38,3 +38,9 @@ Urutan rilis yang wajib diikuti:
 - **Jeda pengiriman email tanpa menghapus antrean:** set `EMAIL_WORKER_PAUSED=true` pada environment Vercel atau tabel `Setting`, lalu nonaktifkan jadwal workflow di GitHub Actions.
 - **Menonaktifkan cron tertentu:** buka tab **Actions** GitHub → pilih workflow (`deliveries.yml`, `invoice-reminders.yml`, atau `domain-expiry-cron.yml`) → **Disable workflow**.
 - **Rollback aplikasi:** kembalikan deployment Vercel ke artefak kompatibel terakhir; utamakan migrasi korektif yang mempertahankan data daripada reset database. Lihat detail lengkap di [documents/Release-Runbook.md](documents/Release-Runbook.md) dan [documents/Recovery.md](documents/Recovery.md).
+
+## Persetujuan migrasi
+
+Jalankan workflow manual dari `main` dengan `artifact_sha` yang sama dengan SHA commit yang ditinjau. Tetapkan variabel repositori `ALLOW_PRODUCTION_MIGRATION=true` hanya selama jendela rilis yang disetujui. Konfigurasikan peninjau untuk environment `production`.
+
+Simpan sidik skema sebelum migrasi yang sudah ditinjau sebagai `REVIEWED_SCHEMA_SHA256` dari `npx tsx scripts/schema-fingerprint.ts` pada target yang diizinkan. Jika hasil pemeriksaan berbeda, hentikan rilis dan tinjau perubahan skema. Promosi aplikasi dilakukan manual setelah job sukses. Job yang dilewati tidak memberi izin promosi.

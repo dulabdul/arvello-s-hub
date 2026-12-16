@@ -12,12 +12,14 @@ Platform web personal (single-user) untuk mengelola operasional freelancer devel
 
 ## Instalasi & Pengembangan Lokal
 
+Gunakan salinan kerja terpisah tanpa kredensial produksi. Periksa juga variabel shell dan berkas `.env.local`. Perintah `npm run dev` dan `npm run migrate:deploy` memeriksa kedua alamat PostgreSQL lokal. Menjalankan Prisma langsung melewati pemeriksaan ini.
+
 ```bash
 npm ci
-cp .env.example .env
+cp -n .env.example .env
 # Isi DATABASE_URL, DIRECT_URL, ADMIN_EMAIL, ADMIN_PASSWORD, NEXTAUTH_SECRET, ENCRYPTION_KEY
 npx prisma generate
-npx prisma migrate deploy
+npm run migrate:deploy
 npm run dev
 ```
 
@@ -30,7 +32,7 @@ export DATABASE_URL="postgresql://fh_test:<password>@127.0.0.1:55784/fh_test"
 export DIRECT_URL="$DATABASE_URL"
 
 npx prisma validate
-npx prisma migrate deploy
+npm run migrate:deploy
 npm run typecheck
 npm run lint
 npm test
