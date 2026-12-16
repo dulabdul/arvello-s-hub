@@ -157,6 +157,10 @@ export async function exportEntityData(entity: ExportEntity, format: ExportForma
       "category",
       "description",
       "date",
+      "paymentKey",
+      "paymentNote",
+      "voidedAt",
+      "voidReason",
       "createdAt",
       "updatedAt",
     ];
@@ -170,6 +174,10 @@ export async function exportEntityData(entity: ExportEntity, format: ExportForma
         category: true,
         description: true,
         date: true,
+        paymentKey: true,
+        paymentNote: true,
+        voidedAt: true,
+        voidReason: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -178,6 +186,7 @@ export async function exportEntityData(entity: ExportEntity, format: ExportForma
     rows = data.map((t) => ({
       ...t,
       date: isoOrNull(t.date),
+      voidedAt: isoOrNull(t.voidedAt),
       createdAt: isoOrNull(t.createdAt),
       updatedAt: isoOrNull(t.updatedAt),
     }));

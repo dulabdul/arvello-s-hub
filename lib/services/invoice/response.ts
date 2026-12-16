@@ -2,9 +2,15 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { PaymentError } from "./payment";
-import { BalanceError } from "./balance";
+import { BalanceError, PaymentState } from "./balance";
+import { EnrichedInvoiceBalance } from "./balanceQuery";
 
-export function invoiceResponse(i: Prisma.InvoiceGetPayload<{ include: { client: true, project: true } }>) {
+export function invoiceResponse(
+  i: Prisma.InvoiceGetPayload<{ include: { client: true; project: true } }>,
+  balance?: EnrichedInvoiceBalance,
+) {
+  const paymentState: PaymentState =
+    balance?.paymentState ?? (i.status === "PAID" ? "PAID" : "UNPAID");
   return {
     ...i,
     clientName: i.client.name,
@@ -13,6 +19,10 @@ export function invoiceResponse(i: Prisma.InvoiceGetPayload<{ include: { client:
     projectName: i.project.name,
     dueDate: i.dueDate.toISOString().split("T")[0],
     paidAt: i.paidAt?.toISOString().split("T")[0] ?? null,
+    paidAmount: balance?.paidAmount ?? (i.status === "PAID" ? i.total : 0),
+    remainingAmount: balance?.remainingAmount ?? (i.status === "PAID" ? 0 : i.total),
+    paymentState,
+    overdue: balance?.overdue ?? false,
   };
 }
 

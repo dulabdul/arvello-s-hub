@@ -2,8 +2,8 @@ import { prisma } from "@/lib/db/prisma";
 import { PaymentError } from "../invoice/payment";
 import { Prisma, TransactionType } from "@prisma/client";
 
-export async function getTransactions(limit?: number, startDate?: Date, endDate?: Date) {
-  const where: Prisma.TransactionWhereInput = {};
+export async function getTransactions(limit?: number, startDate?: Date, endDate?: Date, includeVoided = false) {
+  const where: Prisma.TransactionWhereInput = includeVoided ? {} : { voidedAt: null };
   if (startDate || endDate) {
     where.date = {};
     if (startDate) where.date.gte = startDate;

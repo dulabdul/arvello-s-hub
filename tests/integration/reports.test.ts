@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../lib/db/prisma";
-import { setInvoiceStatus } from "../../lib/services/invoice/payment";
+import { recordPayment, voidPayment } from "../../lib/services/invoice/payment";
 import { getPeriodReport, getWibMonthRange, getWibYearRange } from "../../lib/services/finance/reports";
 import { assertTestDatabase } from "../helpers/database";
 
@@ -90,30 +91,49 @@ test("period report respects WIB boundaries, separates IDR/USD, and reflects can
     assert.equal(emptyReport.totalExpense, 0);
     assert.equal(emptyReport.netProfit, 0);
 
-    // Invoice payment then cancellation reflected in current year report
+    // DP in Dec 2026 WIB + Settlement in Jan 2027 WIB + voided receipt excluded
     const inv = await prisma.invoice.create({
       data: {
         clientId: client.id,
         projectId: project.id,
         number: `INV-RPT-${tag.slice(0, 8)}`,
-        items: [{ description: "Work", quantity: 1, rate: 75000, amount: 75000 }],
-        subtotal: 75000,
-        total: 75000,
+        items: [{ description: "Work", quantity: 1, rate: 2_000_000, amount: 2_000_000 }],
+        subtotal: 2_000_000,
+        total: 2_000_000,
         currency: "IDR",
         status: "UNPAID",
-        dueDate: new Date(),
+        dueDate: new Date("2027-01-31T00:00:00Z"),
       },
     });
-    const yearNow = getWibYearRange(new Date(Date.now() + 7 * 3600_000).getUTCFullYear());
-    const beforePay = await getPeriodReport(yearNow.start, yearNow.endExclusive, "IDR");
-    await setInvoiceStatus(inv.id, "PAID");
-    const afterPay = await getPeriodReport(yearNow.start, yearNow.endExclusive, "IDR");
-    assert.equal(afterPay.totalIncome, beforePay.totalIncome + 75000);
-    await setInvoiceStatus(inv.id, "UNPAID");
-    const afterCancel = await getPeriodReport(yearNow.start, yearNow.endExclusive, "IDR");
-    assert.equal(afterCancel.totalIncome, beforePay.totalIncome);
+    const decReportBefore = await getPeriodReport(decRange.start, decRange.endExclusive, "IDR");
+    const janReportBefore = await getPeriodReport(jan2027Range.start, jan2027Range.endExclusive, "IDR");
+
+    await recordPayment(
+      inv.id,
+      { amountMinor: 500_000, receivedOn: "2026-12-16", paymentKey: randomUUID(), note: "DP" },
+      new Date("2027-01-10T00:00:00Z"),
+    );
+    const settle = await recordPayment(
+      inv.id,
+      { amountMinor: 1_500_000, receivedOn: "2027-01-05", paymentKey: randomUUID(), note: "Pelunasan" },
+      new Date("2027-01-10T00:00:00Z"),
+    );
+
+    const decAfter = await getPeriodReport(decRange.start, decRange.endExclusive, "IDR");
+    const janAfter = await getPeriodReport(jan2027Range.start, jan2027Range.endExclusive, "IDR");
+    assert.equal(decAfter.totalIncome, decReportBefore.totalIncome + 500_000);
+    assert.equal(janAfter.totalIncome, janReportBefore.totalIncome + 1_500_000);
+
+    // Void settlement -> Jan income reverts, pendingReceivables reflects Rp1,500,000 remaining
+    await voidPayment(inv.id, settle.paymentId, "Koreksi", new Date("2027-01-10T00:00:00Z"));
+    const janAfterVoid = await getPeriodReport(jan2027Range.start, jan2027Range.endExclusive, "IDR");
+    assert.equal(janAfterVoid.totalIncome, janReportBefore.totalIncome);
+    assert.ok(janAfterVoid.pendingReceivables >= 1_500_000);
   } finally {
     await prisma.transaction.deleteMany({ where: { id: { in: txIds } } });
+    await prisma.transaction.deleteMany({ where: { invoice: { clientId: client.id } } });
+    await prisma.invoice.deleteMany({ where: { clientId: client.id } });
+    await prisma.project.deleteMany({ where: { clientId: client.id } });
     await prisma.client.delete({ where: { id: client.id } });
   }
 });

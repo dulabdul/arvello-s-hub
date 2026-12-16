@@ -2,6 +2,8 @@ import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { getWibMonthRange, getWibParts } from "@/lib/services/finance/reportExport";
+import { getInvoiceBalances } from "@/lib/services/invoice/balanceQuery";
+import { fromMinorUnits } from "@/lib/services/finance/reportExport";
 
 export async function GET(request: Request) {
   const denied = await requireSession(request);
@@ -17,7 +19,7 @@ export async function GET(request: Request) {
     const [
       clientsCount,
       activeProjectsCount,
-      unpaidStats,
+      openInvoices,
       incomeAgg,
       expenseAgg,
       monthlyIncomeAgg,
@@ -31,22 +33,22 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       prisma.client.count(),
       prisma.project.count({ where: { status: { in: ["IN_PROGRESS", "REVIEW", "NEGOTIATION"] } } }),
-      prisma.invoice.aggregate({
+      prisma.invoice.findMany({
         where: { currency: "IDR", status: { in: ["UNPAID", "SENT", "OVERDUE"] } },
-        _count: { _all: true },
-        _sum: { total: true },
+        select: { id: true },
       }),
       prisma.transaction.aggregate({
-        where: { currency: "IDR", type: "INCOME" },
+        where: { currency: "IDR", voidedAt: null, type: "INCOME" },
         _sum: { amount: true },
       }),
       prisma.transaction.aggregate({
-        where: { currency: "IDR", type: "EXPENSE" },
+        where: { currency: "IDR", voidedAt: null, type: "EXPENSE" },
         _sum: { amount: true },
       }),
       prisma.transaction.aggregate({
         where: {
           currency: "IDR",
+          voidedAt: null,
           type: "INCOME",
           date: { gte: monthRange.start, lt: monthRange.endExclusive },
         },
@@ -55,6 +57,7 @@ export async function GET(request: Request) {
       prisma.transaction.aggregate({
         where: {
           currency: "IDR",
+          voidedAt: null,
           type: "EXPENSE",
           date: { gte: monthRange.start, lt: monthRange.endExclusive },
         },
@@ -118,6 +121,13 @@ export async function GET(request: Request) {
       }),
     ]);
 
+    const balanceIds = Array.from(new Set([...openInvoices.map((i) => i.id), ...recentInvoices.map((i) => i.id)]));
+    const balances = await getInvoiceBalances(balanceIds, now);
+    let unpaidInvoicesAmountMinor = 0;
+    for (const inv of openInvoices) {
+      unpaidInvoicesAmountMinor += balances.get(inv.id)?.remainingMinor ?? 0;
+    }
+
     const incomeTotal = incomeAgg._sum.amount ?? 0;
     const expenseTotal = expenseAgg._sum.amount ?? 0;
     const monthlyNetProfit = (monthlyIncomeAgg._sum.amount ?? 0) - (monthlyExpenseAgg._sum.amount ?? 0);
@@ -125,8 +135,8 @@ export async function GET(request: Request) {
     return NextResponse.json({
       totalClients: clientsCount,
       activeProjectsCount,
-      unpaidInvoicesCount: unpaidStats._count._all,
-      unpaidInvoicesAmount: unpaidStats._sum.total ?? 0,
+      unpaidInvoicesCount: openInvoices.length,
+      unpaidInvoicesAmount: fromMinorUnits(unpaidInvoicesAmountMinor, "IDR"),
       netProfitAmount: incomeTotal - expenseTotal,
       monthlyNetProfitAmount: monthlyNetProfit,
       totalPipelineValue: pipelineAgg._sum.value ?? 0,
@@ -138,14 +148,21 @@ export async function GET(request: Request) {
         clientName: p.client.name,
         clientCompany: p.client.company,
       })),
-      recentInvoices: recentInvoices.map((i) => ({
-        ...i,
-        clientName: i.client.name,
-        clientCompany: i.client.company,
-        clientEmail: i.client.email ?? "",
-        projectName: i.project.name,
-        dueDate: i.dueDate.toISOString().split("T")[0],
-      })),
+      recentInvoices: recentInvoices.map((i) => {
+        const bal = balances.get(i.id);
+        return {
+          ...i,
+          clientName: i.client.name,
+          clientCompany: i.client.company,
+          clientEmail: i.client.email ?? "",
+          projectName: i.project.name,
+          dueDate: i.dueDate.toISOString().split("T")[0],
+          paidAmount: bal?.paidAmount ?? (i.status === "PAID" ? i.total : 0),
+          remainingAmount: bal?.remainingAmount ?? (i.status === "PAID" ? 0 : i.total),
+          paymentState: bal?.paymentState ?? (i.status === "PAID" ? "PAID" : "UNPAID"),
+          overdue: bal?.overdue ?? false,
+        };
+      }),
     });
   } catch (error) {
     console.error("Dashboard query failed:", error instanceof Error ? error.name : "UnknownError");

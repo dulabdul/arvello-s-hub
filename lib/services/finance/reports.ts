@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { getInvoiceBalances } from "@/lib/services/invoice/balanceQuery";
 import {
   buildReportCsv,
   buildReportPdfBytes,
@@ -30,10 +31,11 @@ export async function getPeriodReport(
   currency = "IDR",
 ) {
   const normalizedCurrency = currency.toUpperCase();
-  const [transactions, pendingInvoices, paidInvoices] = await Promise.all([
+  const [transactions, openInvoices, receiptIncomeWithClient] = await Promise.all([
     prisma.transaction.findMany({
       where: {
         currency: normalizedCurrency,
+        voidedAt: null,
         date: { gte: start, lt: endExclusive },
       },
       orderBy: { date: "desc" },
@@ -43,18 +45,24 @@ export async function getPeriodReport(
         currency: normalizedCurrency,
         status: { in: ["UNPAID", "SENT", "OVERDUE"] },
       },
-      select: { total: true },
+      select: { id: true },
     }),
-    prisma.invoice.findMany({
+    prisma.transaction.findMany({
       where: {
         currency: normalizedCurrency,
-        status: "PAID",
-        paidAt: { gte: start, lt: endExclusive },
+        type: "INCOME",
+        voidedAt: null,
+        invoiceId: { not: null },
+        date: { gte: start, lt: endExclusive },
       },
       select: {
-        clientId: true,
-        total: true,
-        client: { select: { name: true } },
+        amount: true,
+        invoice: {
+          select: {
+            clientId: true,
+            client: { select: { name: true } },
+          },
+        },
       },
     }),
   ]);
@@ -87,21 +95,25 @@ export async function getPeriodReport(
     expense: fromMinorUnits(m.expense, normalizedCurrency),
   }));
 
-  const pendingMinor = pendingInvoices.reduce(
-    (sum, inv) => sum + toMinorUnits(inv.total, normalizedCurrency),
-    0,
-  );
+  const balances = await getInvoiceBalances(openInvoices.map((i) => i.id));
+  let pendingMinor = 0;
+  for (const inv of openInvoices) {
+    pendingMinor += balances.get(inv.id)?.remainingMinor ?? 0;
+  }
 
   const clientRevenueMinor: Record<string, { id: string; name: string; total: number }> = {};
-  for (const inv of paidInvoices) {
-    if (!clientRevenueMinor[inv.clientId]) {
-      clientRevenueMinor[inv.clientId] = {
-        id: inv.clientId,
-        name: inv.client.name,
+  for (const r of receiptIncomeWithClient) {
+    const client = r.invoice?.client;
+    const clientId = r.invoice?.clientId;
+    if (!client || !clientId) continue;
+    if (!clientRevenueMinor[clientId]) {
+      clientRevenueMinor[clientId] = {
+        id: clientId,
+        name: client.name,
         total: 0,
       };
     }
-    clientRevenueMinor[inv.clientId].total += toMinorUnits(inv.total, normalizedCurrency);
+    clientRevenueMinor[clientId].total += toMinorUnits(r.amount, normalizedCurrency);
   }
 
   const topClients = Object.values(clientRevenueMinor)

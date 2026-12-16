@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { createInvoice } from "@/lib/services/invoice/payment";
+import { getInvoiceBalances } from "@/lib/services/invoice/balanceQuery";
 import { invoiceResponse, paymentFailure } from "@/lib/services/invoice/response";
 
 const itemSchema = z.object({
@@ -31,7 +32,8 @@ export async function GET(request: Request) {
       include: { client: true, project: true },
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(invoices.map(invoiceResponse));
+    const balances = await getInvoiceBalances(invoices.map((i) => i.id));
+    return NextResponse.json(invoices.map((i) => invoiceResponse(i, balances.get(i.id))));
   } catch (error) {
     return paymentFailure(error);
   }

@@ -17,17 +17,71 @@ const projectSchema = z.object({
 export async function GET(request: Request) {
   const denied = await requireSession(request);
   if (denied) return denied;
-  const projects = await prisma.project.findMany({
-    include: { client: true },
-    orderBy: { createdAt: 'desc' }
+  const [projects, invoices, receipts] = await Promise.all([
+    prisma.project.findMany({
+      include: { client: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.invoice.findMany({
+      where: { status: { not: "DRAFT" } },
+      select: { id: true, projectId: true, total: true, currency: true },
+    }),
+    prisma.transaction.findMany({
+      where: { invoiceId: { not: null }, voidedAt: null, type: "INCOME" },
+      select: { invoiceId: true, amount: true, currency: true },
+    }),
+  ]);
+
+  const paidByInvoice = new Map<string, number>();
+  for (const r of receipts) {
+    if (!r.invoiceId) continue;
+    paidByInvoice.set(r.invoiceId, (paidByInvoice.get(r.invoiceId) ?? 0) + r.amount);
+  }
+
+  const aggByProject = new Map<
+    string,
+    { billedAmount: number; paidAmount: number; remainingAmount: number; invoiceCount: number; defaultInvoiceId: string | null }
+  >();
+
+  for (const inv of invoices) {
+    const entry = aggByProject.get(inv.projectId) ?? {
+      billedAmount: 0,
+      paidAmount: 0,
+      remainingAmount: 0,
+      invoiceCount: 0,
+      defaultInvoiceId: null,
+    };
+    const paid = Math.min(inv.total, paidByInvoice.get(inv.id) ?? 0);
+    entry.billedAmount += inv.total;
+    entry.paidAmount += paid;
+    entry.remainingAmount += Math.max(0, inv.total - paid);
+    entry.invoiceCount += 1;
+    if (!entry.defaultInvoiceId) entry.defaultInvoiceId = inv.id;
+    aggByProject.set(inv.projectId, entry);
+  }
+
+  const mapped = projects.map((p) => {
+    const agg = aggByProject.get(p.id) ?? {
+      billedAmount: 0,
+      paidAmount: 0,
+      remainingAmount: 0,
+      invoiceCount: 0,
+      defaultInvoiceId: null,
+    };
+    return {
+      ...p,
+      clientName: p.client.name,
+      clientCompany: p.client.company,
+      billedAmount: agg.billedAmount,
+      paidAmount: agg.paidAmount,
+      remainingAmount: agg.remainingAmount,
+      unbilledAmount: Math.max(0, p.value - agg.billedAmount),
+      overbilledAmount: Math.max(0, agg.billedAmount - p.value),
+      invoiceCount: agg.invoiceCount,
+      defaultInvoiceId: agg.defaultInvoiceId,
+    };
   });
-  
-  const mapped = projects.map(p => ({
-    ...p,
-    clientName: p.client.name,
-    clientCompany: p.client.company
-  }));
-  
+
   return NextResponse.json(mapped);
 }
 
