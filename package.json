@@ -3,17 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/guard-local.mjs && next dev",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "migrate:deploy": "prisma migrate deploy",
+    "migrate:deploy": "node scripts/guard-local.mjs --migration && prisma migrate deploy",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@next/env": "16.3.7",
     "@prisma/client": "^6.4.1",
     "jose": "^6.2.12",
     "jspdf": "^4.2.1",

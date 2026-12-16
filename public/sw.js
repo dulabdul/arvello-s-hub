@@ -1,8 +1,7 @@
-const CACHE_NAME = "arvello-hub-v2";
+const CACHE_NAME = "arvello-hub-v3";
 
 // Essential static shell assets to pre-cache on install
 const PRECACHE_ASSETS = [
-  "/",
   "/manifest.webmanifest",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
@@ -30,7 +29,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name !== CACHE_NAME)
+          .filter((name) => name.startsWith("arvello-hub-") && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
     }).then(() => self.clients.claim())
@@ -60,50 +59,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Static Next.js chunks, fonts, icons: Stale-While-Revalidate / Cache-First
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/") ||
-    url.pathname.endsWith(".png") ||
-    url.pathname.endsWith(".svg") ||
-    url.pathname.endsWith(".ico")
-  ) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) => {
-        return cache.match(request).then((cachedResponse) => {
-          const fetchPromise = fetch(request).then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              cache.put(request, networkResponse.clone());
-            }
-            return networkResponse;
-          }).catch(() => cachedResponse);
-
-          return cachedResponse || fetchPromise;
-        });
-      })
-    );
-    return;
-  }
-
-  // 4. HTML Page navigations: Network-First with cached fallback
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => {
-          return caches.match(request).then((cached) => {
-            if (cached) return cached;
-            return caches.match("/");
-          });
-        })
-    );
-    return;
+  if (url.origin !== self.location.origin || request.mode === "navigate") return;
+  if (url.pathname.startsWith("/_next/static/") || PRECACHE_ASSETS.includes(url.pathname)) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok && !response.redirected) await cache.put(request, response.clone());
+      return response;
+    }));
   }
 });
 
@@ -112,7 +76,7 @@ self.addEventListener("push", (event) => {
   if (!event.data) return;
   try {
     const data = event.data.json();
-    const title = data.title || "Arvello's Hub";
+    const title = data.title || "Freelancer Hub";
     const options = {
       body: data.body || "Pemberitahuan baru dari dashboard.",
       icon: "/icons/icon-192x192.png",
