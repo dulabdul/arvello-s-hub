@@ -28,7 +28,7 @@ Versi: 1.1 | Tanggal: 16 Desember 2026 WIB | Status: Stabilisasi lokal selesai (
 ## 2. Daftar Dokumen Terkait
 
 - [PRD.md](PRD.md) — Spesifikasi kebutuhan produk
-- [Visual-UI-Guidelines.md](Visual-UI-Guidelines.md) & [../DESIGN.md](../DESIGN.md) — Arah visual Warm Minimalist + Sage Green (WCAG AA)
+- [Visual-UI-Guidelines.md](Visual-UI-Guidelines.md) & [../DESIGN.md](../DESIGN.md) — Palet biru Freelancer Hub untuk tema terang dan gelap
 - [Development-Guidelines.md](Development-Guidelines.md) — Arsitektur Next.js 16, Prisma 6, `jose`, Resend, dan keamanan
 - [Checkpoint.md](Checkpoint.md) — Catatan SHA, hasil uji, risiko, dan rollback per paket
 - [Handoff.md](Handoff.md) — Ringkasan serah terima antar sesi

@@ -4,33 +4,27 @@
 
 @layer base {
   :root {
-    /* Warm Minimalist + Sage Green Palette (DESIGN.md, WCAG AA verified) */
-    --color-primary: #3F6212; /* Deep Sage Green (7.08:1 on white) */
-    --color-primary-dark: #365314;
-    --color-bg: #FDFBF7; /* Warm Sand */
+    --color-primary: #0047AB;
+    --color-primary-dark: #003380;
+    --color-bg: #F8FAFC;
     --color-surface: #FFFFFF;
-    --color-border: #E5E0D8;
-    --color-text-primary: #222A36; /* Deep Slate (13.99:1 on #FDFBF7) */
-    --color-text-secondary: #475569; /* Slate 600 (7.33:1 on #FDFBF7) */
-    /* Semantic Status Colors (separate from brand accent) */
-    --color-success: #15803D; /* 5.02:1 on white */
-    --color-warning: #B45309; /* 5.02:1 on white */
-    --color-danger: #B91C1C; /* 6.47:1 on white */
-    --color-info: #ECFDF5;
+    --color-border: #E2E8F0;
+    --color-text-primary: #222A36;
+    --color-text-secondary: #475569;
+    --color-success: #0047AB;
+    --color-warning: #D97706;
+    --color-danger: #C53030;
+    --color-info: #E1EFFE;
   }
 
   .dark {
-    --color-bg: #1C1B1A; /* Muted Charcoal */
-    --color-surface: #262523;
-    --color-border: #3A3835;
-    --color-text-primary: #F8FAFC; /* 16.44:1 on #1C1B1A */
-    --color-text-secondary: #CBD5E1; /* 11.58:1 on #1C1B1A */
-    --color-primary: #84CC16; /* Bright Sage (8.71:1 on #1C1B1A) */
-    --color-primary-dark: #A3E635;
-    --color-success: #4ADE80;
-    --color-warning: #FBBF24;
-    --color-danger: #F87171;
-    --color-info: #1E293B;
+    --color-bg: #121822;
+    --color-surface: #1A222F;
+    --color-border: #2D3748;
+    --color-text-primary: #F8FAFC;
+    --color-text-secondary: #A0AEC0;
+    --color-primary: #3B82F6;
+    --color-primary-dark: #60A5FA;
   }
 }
 

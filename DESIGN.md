@@ -6,11 +6,19 @@ Sesuai aturan `antislop` (R-37), dokumen ini berfungsi sebagai jiwa dan arah vis
 - **Mood**: Santai, ramah, dan personal (Relaxed & Friendly).
 - **Karakter**: Ruang kerja pribadi yang nyaman, bukan aplikasi *enterprise* yang kaku. Menghindari bahasa yang terlalu korporat. Elegan namun mudah didekati.
 
-## 2. Color Palette
-Menggunakan palet "Warm Minimalist" untuk memberikan kesan ramah dan personal.
-- **Base (Background)**: *Warm Sand* atau *Off-white* (misal: `#FDFBF7`) untuk mode terang, *Muted Charcoal* (`#1C1B1A`) untuk mode gelap.
-- **Text (Primary)**: *Deep Slate* (`#2D3748`) untuk kontras tinggi namun tidak sekeras hitam pekat.
-- **Accent (Satu-satunya fokus)**: *Sage Green* (`#6B8E23` atau `emerald-600`) atau *Terracotta*. Kita akan menggunakan **Sage Green** sebagai penanda aksi (Tombol CTA, status sukses).
+## 2. Palet warna
+
+Keputusan pemilik pada 16 Desember 2026 mempertahankan biru Freelancer Hub. Gunakan token di `app/globals.css` untuk tombol utama, fokus keyboard, tautan dan navigasi aktif.
+
+| Token | Terang | Gelap |
+|---|---|---|
+| Primary | `#0047AB` | `#3B82F6` |
+| Primary dark | `#003380` | `#60A5FA` |
+| Background | `#F8FAFC` | `#121822` |
+| Surface | `#FFFFFF` | `#1A222F` |
+| Text primary | `#222A36` | `#F8FAFC` |
+
+Pertahankan warna status yang membantu membedakan peringatan, keberhasilan dan kegagalan. Sertakan label teks untuk setiap status.
 
 ## 3. Typography (Elegant)
 - **Headings (H1, H2, dll)**: **Playfair Display** atau **Lora** (Serif) untuk memberikan sentuhan elegan dan editorial.
@@ -24,6 +32,6 @@ Dial ini akan dipertahankan di seluruh aplikasi:
 
 ## 5. Antislop Core Directives
 - **Tidak ada gradien biru/ungu** sebagai latar belakang.
-- **Satu Aksen Saja**: Sage Green hanya digunakan di momen penting (CTA, nominal tagihan).
+- **Satu Aksen Saja**: Biru Freelancer Hub menandai aksi utama dan fokus.
 - **Radius**: Radius sedang (`rounded-lg` atau `rounded-xl`), menghindari bentuk *pill* di semua tempat.
 - **Shadow**: Bayangan hanya untuk hierarki penting (modal, *dropdown*), bukan gaya bawaan setiap *card*.

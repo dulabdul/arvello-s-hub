@@ -15,19 +15,19 @@ Versi: 1.0 | Tanggal: 3 September 2026
 
 | Token | Hex | Penggunaan |
 |---|---|---|
-| `--color-primary` | `#4F46E5` (Indigo 600) | Aksi utama, link, elemen brand |
-| `--color-primary-dark` | `#3730A3` | Hover/active state primary |
+| `--color-primary` | `#0047AB` (Biru Freelancer Hub) | Aksi utama, link, elemen brand |
+| `--color-primary-dark` | `#003380` | Hover/active state primary |
 | `--color-bg` | `#F8FAFC` (Slate 50) | Background utama (light mode) |
 | `--color-surface` | `#FFFFFF` | Card, panel, modal |
 | `--color-border` | `#E2E8F0` (Slate 200) | Border tipis antar elemen |
-| `--color-text-primary` | `#0F172A` (Slate 900) | Teks utama |
-| `--color-text-secondary` | `#64748B` (Slate 500) | Teks sekunder/caption |
-| `--color-success` | `#16A34A` | Status: Lunas, Selesai, DNS Aktif |
-| `--color-warning` | `#F59E0B` | Status: Menunggu, Draft, Mendekati Deadline |
-| `--color-danger` | `#DC2626` | Status: Overdue, Ditolak, Error DNS |
-| `--color-info` | `#0EA5E9` | Status: Terkirim, Sedang Diproses |
+| `--color-text-primary` | `#222A36` (Slate 900) | Teks utama |
+| `--color-text-secondary` | `#475569` (Slate 500) | Teks sekunder/caption |
+| `--color-success` | `#0047AB` | Status: Lunas, Selesai, DNS Aktif |
+| `--color-warning` | `#D97706` | Status: Menunggu, Draft, Mendekati Deadline |
+| `--color-danger` | `#C53030` | Status: Overdue, Ditolak, Error DNS |
+| `--color-info` | `#E1EFFE` | Status: Terkirim, Sedang Diproses |
 
-**Dark mode:** sediakan varian dengan `--color-bg: #0B1120`, `--color-surface: #111827`, `--color-text-primary: #F1F5F9` — mapping status color tetap sama agar konsistensi makna warna terjaga.
+**Mode gelap** memakai biru `#3B82F6` dan hover `#60A5FA` sesuai [DESIGN.md](../DESIGN.md). Untuk latar dan teks, sediakan varian dengan `--color-bg: #121822`, `--color-surface: #1A222F`, `--color-text-primary: #F8FAFC` — mapping status color tetap sama agar konsistensi makna warna terjaga.
 
 ## 3. Tipografi
 

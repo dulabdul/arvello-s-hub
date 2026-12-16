@@ -20,7 +20,7 @@ interface CategoryChartProps {
   type: "INCOME" | "EXPENSE";
 }
 
-const INCOME_COLORS = ["#5C715E", "#839E85", "#AEC6B0", "#CDE0CE", "#E5F0E6"];
+const INCOME_COLORS = ["#0047AB", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD"];
 const EXPENSE_COLORS = ["#C53030", "#E53E3E", "#FC8181", "#FEB2B2", "#FED7D7"];
 
 export function CategoryChart({ data, type }: CategoryChartProps) {

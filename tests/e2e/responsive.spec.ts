@@ -28,6 +28,9 @@ test("all primary routes have zero horizontal overflow across mobile-to-desktop 
   });
   expect(loginRes.status()).toBe(200);
 
+  const manifest = await context.request.get("/manifest.webmanifest");
+  expect(await manifest.json()).toMatchObject({ theme_color: "#0047AB", background_color: "#FFFFFF" });
+
   // Check overflow across key breakpoints & both themes
   for (const route of ROUTES) {
     await page.setViewportSize({ width: 360, height: 800 });
@@ -40,12 +43,16 @@ test("all primary routes have zero horizontal overflow across mobile-to-desktop 
         document.documentElement.classList.remove("dark");
         return document.documentElement.scrollWidth - window.innerWidth;
       });
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement)
+        .getPropertyValue("--color-primary").trim().toUpperCase())).toBe("#0047AB");
       expect(overflowLight, `Horizontal overflow on ${route} @ ${width}px (light)`).toBeLessThanOrEqual(1);
 
       const overflowDark = await page.evaluate(() => {
         document.documentElement.classList.add("dark");
         return document.documentElement.scrollWidth - window.innerWidth;
       });
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement)
+        .getPropertyValue("--color-primary").trim().toUpperCase())).toBe("#3B82F6");
       expect(overflowDark, `Horizontal overflow on ${route} @ ${width}px (dark)`).toBeLessThanOrEqual(1);
     }
   }

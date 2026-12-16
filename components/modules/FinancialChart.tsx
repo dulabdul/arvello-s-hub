@@ -23,10 +23,9 @@ interface FinancialChartProps {
 }
 
 export function FinancialChart({ data }: FinancialChartProps) {
-  // Brand colors extracted from our DESIGN.md
-  const colorSuccess = "#5C715E"; // Sage Green
+  const colorSuccess = "var(--color-primary)";
   const colorDanger = "#C53030"; // Muted Red
-  const colorInfo = "#2563EB"; // Blue
+  const colorInfo = "#60A5FA";
 
   return (
     <div className="w-full max-w-full h-72 sm:h-80 overflow-hidden">
@@ -82,7 +81,8 @@ export function FinancialChart({ data }: FinancialChartProps) {
             type="monotone" 
             dataKey="netProfit" 
             name="Profit Bersih" 
-            stroke={colorInfo} 
+            stroke={colorInfo}
+            strokeDasharray="6 4"
             strokeWidth={3} 
             dot={false}
             activeDot={{ r: 6, fill: colorInfo, stroke: "#fff", strokeWidth: 2 }} 
