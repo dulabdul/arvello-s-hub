@@ -7,7 +7,9 @@ import {
   enqueue,
 } from "@/lib/services/email/delivery";
 import { formatCurrency, InvoiceItem } from "@/lib/services/invoice/calculator";
-import { generateInvoicePDF } from "@/lib/services/invoice/pdf";
+import { getInvoiceBalances } from "@/lib/services/invoice/balanceQuery";
+import { getInvoicePayments } from "@/lib/services/invoice/payment";
+import { generateInvoicePDF, invoicePaymentSummary } from "@/lib/services/invoice/pdf";
 import { formatWibDate, getWibParts } from "@/lib/services/finance/reportExport";
 
 const emailSchema = z.string().trim().email("Alamat email penerima tidak valid.");
@@ -31,13 +33,78 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+async function buildInvoiceMailPayload(invoiceId: string, recipient: string) {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: { client: true, project: true },
+  });
+  if (!invoice) {
+    throw new InvoiceMailError(404, "Invoice tidak ditemukan.");
+  }
+
+  const paymentDetails = await getInvoicePayments(invoiceId);
+  const summary = invoicePaymentSummary(paymentDetails.balance, invoice.currency);
+  const activePayments = paymentDetails.payments
+    .filter((p) => !p.voidedAt)
+    .map((p) => ({ receivedOn: p.receivedOn, label: p.label, amount: p.amount }));
+
+  const items = Array.isArray(invoice.items) ? (invoice.items as unknown as InvoiceItem[]) : [];
+  const pdfDoc = generateInvoicePDF({
+    number: invoice.number,
+    clientName: invoice.client.name,
+    clientCompany: invoice.client.company,
+    clientEmail: recipient,
+    projectName: invoice.project.name,
+    date: formatWibDate(invoice.createdAt),
+    dueDate: formatWibDate(invoice.dueDate),
+    items,
+    subtotal: invoice.subtotal,
+    tax: invoice.tax,
+    discount: invoice.discount,
+    total: invoice.total,
+    currency: invoice.currency,
+    status: invoice.status,
+    paidAmount: paymentDetails.balance.paidMinor > 0 ? invoice.total - (paymentDetails.balance.remainingMinor / (invoice.currency === "IDR" ? 1 : 100)) : 0,
+    remainingAmount: paymentDetails.balance.remainingMinor / (invoice.currency === "IDR" ? 1 : 100),
+    payments: activePayments,
+  });
+  const pdfBase64 = Buffer.from(pdfDoc.output("arraybuffer")).toString("base64");
+  const dueText = formatWibDate(invoice.dueDate);
+
+  const balanceBlock =
+    paymentDetails.balance.paidMinor > 0
+      ? `<p>Sudah diterima: <strong>${escapeHtml(summary.paidText)}</strong> · Sisa tagihan: <strong>${escapeHtml(summary.remainingText)}</strong></p>`
+      : `<p>Sisa tagihan: <strong>${escapeHtml(summary.remainingText)}</strong></p>`;
+
+  return {
+    invoice,
+    balance: paymentDetails.balance,
+    summary,
+    payload: {
+      to: recipient,
+      subject: `Invoice ${invoice.number} — ${invoice.project.name}`,
+      html: `<p>Halo ${escapeHtml(invoice.client.name)},</p>
+<p>Terlampir invoice <strong>${escapeHtml(invoice.number)}</strong> untuk proyek <strong>${escapeHtml(invoice.project.name)}</strong> sebesar <strong>${escapeHtml(summary.totalText)}</strong> dengan jatuh tempo <strong>${escapeHtml(dueText)}</strong>.</p>
+${balanceBlock}
+<p>Terima kasih.</p>`,
+      attachments: [
+        {
+          filename: `Invoice_${invoice.number}.pdf`,
+          content: pdfBase64,
+        },
+      ],
+      remainingMinor: paymentDetails.balance.remainingMinor,
+    },
+  };
+}
+
 export async function queueInvoiceEmail(
   invoiceId: string,
   options?: { recipientEmail?: string; resend?: boolean },
 ) {
   const invoice = await prisma.invoice.findUnique({
     where: { id: invoiceId },
-    include: { client: true, project: true },
+    include: { client: true },
   });
   if (!invoice) {
     throw new InvoiceMailError(404, "Invoice tidak ditemukan.");
@@ -49,47 +116,16 @@ export async function queueInvoiceEmail(
     throw new InvoiceMailError(400, "Alamat email penerima kosong atau tidak valid.");
   }
 
-  const items = Array.isArray(invoice.items) ? (invoice.items as unknown as InvoiceItem[]) : [];
-  const pdfDoc = generateInvoicePDF({
-    number: invoice.number,
-    clientName: invoice.client.name,
-    clientCompany: invoice.client.company,
-    clientEmail: parsed.data,
-    projectName: invoice.project.name,
-    date: formatWibDate(invoice.createdAt),
-    dueDate: formatWibDate(invoice.dueDate),
-    items,
-    subtotal: invoice.subtotal,
-    tax: invoice.tax,
-    discount: invoice.discount,
-    total: invoice.total,
-    currency: invoice.currency,
-    status: invoice.status,
-  });
-  const pdfBase64 = Buffer.from(pdfDoc.output("arraybuffer")).toString("base64");
-
+  const { balance, payload } = await buildInvoiceMailPayload(invoiceId, parsed.data);
   const revision = invoice.updatedAt.getTime();
   const key = options?.resend
     ? `invoice:resend:${invoice.id}:${Date.now()}`
-    : `invoice:send:${invoice.id}:v${revision}`;
-
-  const totalText = formatCurrency(invoice.total, invoice.currency);
-  const dueText = formatWibDate(invoice.dueDate);
+    : `invoice:send:${invoice.id}:v${revision}:r${balance.remainingMinor}`;
 
   await enqueue(key, invoice.id, {
     kind: "INVOICE_SEND",
     payload: {
-      to: parsed.data,
-      subject: `Invoice ${invoice.number} — ${invoice.project.name}`,
-      html: `<p>Halo ${escapeHtml(invoice.client.name)},</p>
-<p>Terlampir invoice <strong>${escapeHtml(invoice.number)}</strong> untuk proyek <strong>${escapeHtml(invoice.project.name)}</strong> sebesar <strong>${escapeHtml(totalText)}</strong> dengan jatuh tempo <strong>${escapeHtml(dueText)}</strong>.</p>
-<p>Terima kasih.</p>`,
-      attachments: [
-        {
-          filename: `Invoice_${invoice.number}.pdf`,
-          content: pdfBase64,
-        },
-      ],
+      ...payload,
       revision: invoice.updatedAt.toISOString(),
       resend: Boolean(options?.resend),
     },
@@ -119,10 +155,15 @@ export async function scheduleInvoiceReminders(now = new Date()) {
     },
   });
 
+  const balances = await getInvoiceBalances(candidates.map((c) => c.id), now);
+
   let overdueUpdated = 0;
   let queued = 0;
 
   for (const inv of candidates) {
+    const bal = balances.get(inv.id);
+    if (!bal || bal.remainingMinor <= 0) continue;
+
     const dueDay = wibDayNumber(inv.dueDate);
     const diffDays = dueDay - todayDay;
 
@@ -143,7 +184,7 @@ export async function scheduleInvoiceReminders(now = new Date()) {
 
     const dueDateWib = formatWibDate(inv.dueDate);
     const key = `invoice:reminder:${inv.id}:${dueDateWib}:${stage}`;
-    const totalText = formatCurrency(inv.total, inv.currency);
+    const summary = invoicePaymentSummary(bal, inv.currency);
     const stageLabel =
       stage === "H-3"
         ? "akan jatuh tempo dalam 3 hari"
@@ -157,9 +198,10 @@ export async function scheduleInvoiceReminders(now = new Date()) {
         to: recipient,
         subject: `Pengingat Invoice ${inv.number} (${stage})`,
         html: `<p>Halo ${escapeHtml(inv.client.name)},</p>
-<p>Pengingat untuk invoice <strong>${escapeHtml(inv.number)}</strong> (${escapeHtml(inv.project.name)}) sebesar <strong>${escapeHtml(totalText)}</strong> yang ${stageLabel} (${escapeHtml(dueDateWib)}).</p>`,
+<p>Pengingat untuk invoice <strong>${escapeHtml(inv.number)}</strong> (${escapeHtml(inv.project.name)}) dengan total <strong>${escapeHtml(summary.totalText)}</strong>, sudah diterima <strong>${escapeHtml(summary.paidText)}</strong>, sisa tagihan <strong>${escapeHtml(summary.remainingText)}</strong> yang ${stageLabel} (${escapeHtml(dueDateWib)}).</p>`,
         dueDateIso: inv.dueDate.toISOString(),
         stage,
+        remainingMinor: bal.remainingMinor,
       },
     });
     queued++;
@@ -178,14 +220,54 @@ export async function processInvoiceMailDeliveries(
       if (message.kind === "INVOICE_REMINDER") {
         const inv = await prisma.invoice.findUnique({
           where: { id: message.sourceId },
-          select: { status: true, dueDate: true },
+          include: {
+            client: { select: { name: true } },
+            project: { select: { name: true } },
+          },
         });
         if (!inv || inv.status === "PAID" || inv.status === "DRAFT") {
           return false;
         }
-        const payload = (message.payload ?? {}) as { dueDateIso?: string };
+        const payload = (message.payload ?? {}) as {
+          to?: string;
+          subject?: string;
+          html?: string;
+          dueDateIso?: string;
+          stage?: string;
+          remainingMinor?: number;
+        };
         if (payload.dueDateIso && inv.dueDate.toISOString() !== payload.dueDateIso) {
           return false;
+        }
+        const bal = (await getInvoiceBalances([inv.id], now)).get(inv.id);
+        if (!bal || bal.remainingMinor <= 0) {
+          return false;
+        }
+        if (payload.remainingMinor !== bal.remainingMinor) {
+          const summary = invoicePaymentSummary(bal, inv.currency);
+          const dueDateWib = formatWibDate(inv.dueDate);
+          const updatedPayload = {
+            ...payload,
+            remainingMinor: bal.remainingMinor,
+            html: `<p>Halo ${escapeHtml(inv.client.name)},</p>
+<p>Pengingat untuk invoice <strong>${escapeHtml(inv.number)}</strong> (${escapeHtml(inv.project.name)}) dengan total <strong>${escapeHtml(summary.totalText)}</strong>, sudah diterima <strong>${escapeHtml(summary.paidText)}</strong>, sisa tagihan <strong>${escapeHtml(summary.remainingText)}</strong> (${escapeHtml(dueDateWib)}).</p>`,
+          };
+          await prisma.emailDelivery.update({
+            where: { id: message.id },
+            data: { payload: updatedPayload },
+          });
+          message.payload = updatedPayload;
+        }
+      } else if (message.kind === "INVOICE_SEND") {
+        const payload = (message.payload ?? {}) as { to?: string; remainingMinor?: number };
+        const bal = (await getInvoiceBalances([message.sourceId], now)).get(message.sourceId);
+        if (bal && payload.to && payload.remainingMinor !== bal.remainingMinor) {
+          const refreshed = await buildInvoiceMailPayload(message.sourceId, payload.to);
+          await prisma.emailDelivery.update({
+            where: { id: message.id },
+            data: { payload: refreshed.payload },
+          });
+          message.payload = refreshed.payload;
         }
       }
       return true;
@@ -204,3 +286,5 @@ export async function processInvoiceMailDeliveries(
     },
   });
 }
+
+export { formatCurrency };

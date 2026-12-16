@@ -1,6 +1,21 @@
 import jsPDF from "jspdf";
 import { formatCurrency, InvoiceItem } from "./calculator";
+import { Balance, minorToAmount } from "./balance";
 import { BCA_LOGO, JAGO_LOGO } from "../../constants/banks";
+
+export interface InvoicePaymentLine {
+  receivedOn: string;
+  label: string;
+  amount: number;
+}
+
+export function invoicePaymentSummary(balance: Balance, currency: string) {
+  return {
+    totalText: formatCurrency(minorToAmount(balance.totalMinor, currency), currency),
+    paidText: formatCurrency(minorToAmount(balance.paidMinor, currency), currency),
+    remainingText: formatCurrency(minorToAmount(balance.remainingMinor, currency), currency),
+  };
+}
 
 interface InvoicePDFData {
   number: string;
@@ -17,6 +32,9 @@ interface InvoicePDFData {
   total: number;
   currency: string;
   status: string;
+  paidAmount?: number;
+  remainingAmount?: number;
+  payments?: InvoicePaymentLine[];
 }
 
 export function generateInvoicePDF(data: InvoicePDFData): jsPDF {
@@ -152,6 +170,34 @@ export function generateInvoicePDF(data: InvoicePDFData): jsPDF {
   currentY += 5;
   doc.line(summaryLeft, currentY, pageWidth - 20, currentY);
 
+  if (data.paidAmount !== undefined && data.paidAmount > 0) {
+    currentY += 7;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text("SUDAH DITERIMA", summaryLeft, currentY);
+    doc.text(formatCurrency(data.paidAmount, data.currency), pageWidth - 20, currentY, { align: "right" });
+
+    currentY += 6;
+    doc.setFont("helvetica", "bold");
+    doc.text("SISA TAGIHAN", summaryLeft, currentY);
+    const remaining = data.remainingAmount ?? Math.max(0, finalTotal - data.paidAmount);
+    doc.text(formatCurrency(remaining, data.currency), pageWidth - 20, currentY, { align: "right" });
+
+    if (data.payments && data.payments.length > 0) {
+      currentY += 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      for (const p of data.payments) {
+        doc.text(
+          `${p.receivedOn}  ${p.label}: ${formatCurrency(p.amount, data.currency)}`,
+          summaryLeft,
+          currentY,
+        );
+        currentY += 5;
+      }
+    }
+  }
+
   currentY += 7;
   doc.setFont("helvetica", "bold");
   doc.text("GRAND TOTAL", summaryLeft, currentY);
@@ -159,6 +205,34 @@ export function generateInvoicePDF(data: InvoicePDFData): jsPDF {
 
   currentY += 5;
   doc.line(summaryLeft, currentY, pageWidth - 20, currentY);
+
+  if (data.paidAmount !== undefined && data.paidAmount > 0) {
+    currentY += 7;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text("SUDAH DITERIMA", summaryLeft, currentY);
+    doc.text(formatCurrency(data.paidAmount, data.currency), pageWidth - 20, currentY, { align: "right" });
+
+    currentY += 6;
+    doc.setFont("helvetica", "bold");
+    doc.text("SISA TAGIHAN", summaryLeft, currentY);
+    const remaining = data.remainingAmount ?? Math.max(0, finalTotal - data.paidAmount);
+    doc.text(formatCurrency(remaining, data.currency), pageWidth - 20, currentY, { align: "right" });
+
+    if (data.payments && data.payments.length > 0) {
+      currentY += 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      for (const p of data.payments) {
+        doc.text(
+          `${p.receivedOn}  ${p.label}: ${formatCurrency(p.amount, data.currency)}`,
+          summaryLeft,
+          currentY,
+        );
+        currentY += 5;
+      }
+    }
+  }
 
   // Payment Information
   currentY += 30;
