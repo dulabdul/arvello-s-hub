@@ -7,6 +7,8 @@ test("new service worker removes old private caches and never stores dashboard H
   await page.goto("/manifest.webmanifest");
   await page.evaluate(async()=>{
     const old=await caches.open("arvello-hub-v2");
+    const stale = await caches.open("arvello-hub-v3");
+    await stale.put("/_next/static/legacy.css", new Response("header {left:0}"));
     await old.put("/",new Response("private data"));
   });
   await page.goto("/");
@@ -20,9 +22,35 @@ test("new service worker removes old private caches and never stores dashboard H
     const names=await caches.keys();
     return {
       old:names.includes("arvello-hub-v2"),
+      stale:names.includes("arvello-hub-v3"),
+      bundles:(await Promise.all(names.map(async name => (await (await caches.open(name)).keys())
+        .some(request => new URL(request.url).pathname.startsWith("/_next/static/"))))).some(Boolean),
       dashboard:!!(await caches.match("/")),
       api:!!(await caches.match("/api/dashboard")),
     };
   });
-  expect(found).toEqual({old:false,dashboard:false,api:false});
+  expect(found).toEqual({old:false,stale:false,bundles:false,dashboard:false,api:false});
+});
+
+test("sidebar leaves the heading visible after collapse and expansion", async ({baseURL,context,page}) => {
+  await context.addCookies([{url:baseURL!,name:sessionCookie,value:await encrypt({user:{email:process.env.ADMIN_EMAIL!}})}]);
+  for (const path of ["/","/clients"]) {
+    await page.goto(path);
+    const toggle = page.locator("aside button[aria-controls='sidebar-links']");
+    for (const width of [768,1024,1440]) {
+      await page.setViewportSize({width,height:800});
+      for (const expanded of [false,true]) {
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded",String(expanded));
+        await expect(page.locator("aside a svg").first()).toHaveCSS("width","68px");
+        const visible = await page.locator("main header h2").evaluate(heading => {
+          const rect = heading.getBoundingClientRect();
+          const edge = document.querySelector("aside")!.getBoundingClientRect().right;
+          return rect.left >= edge + 16 && heading.scrollWidth <= heading.clientWidth + 1 &&
+            heading.contains(document.elementFromPoint(rect.left + 4, rect.top + rect.height / 2));
+        });
+        expect(visible).toBe(true);
+      }
+    }
+  }
 });

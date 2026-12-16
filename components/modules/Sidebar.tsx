@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -15,7 +14,6 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   LogOut,
   Plus
 } from "lucide-react";
@@ -45,63 +43,45 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 flex flex-col bg-brand-surface border-r border-brand-border transition-all duration-300 ${collapsed ? "w-18" : "w-60"
-        }`}
+      className={`sticky top-0 hidden h-dvh min-w-0 flex-col overflow-hidden border-r border-brand-border bg-brand-surface md:flex ${collapsed ? "w-[88px]" : "w-64"}`}
     >
-      {/* Brand Header */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-brand-border shrink-0">
-        {!collapsed ? (
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center shrink-0">
-              <Image
-                src="/logo.png"
-                alt="Arvello Logo"
-                width={130}
-                height={36}
-                priority
-                style={{ width: "auto", height: "auto" }}
-                className="max-h-9 object-contain"
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 mx-auto">
-            <Image
-              src="/logo.png"
-              alt="Arvello Logo"
-              width={40}
-              height={40}
-              priority
-              style={{ width: "auto", height: "auto" }}
-              className="object-cover object-left"
-            />
-          </div>
-        )}
-
+      <div className={`flex shrink-0 items-center border-b border-brand-border ${collapsed ? "flex-col pt-3" : "h-[76px] justify-between pl-4 pr-2"}`}>
+        <Link href="/" aria-label="Arvello Creative — Dashboard" className="flex items-center gap-2">
+          <svg viewBox="43 214 120 77" width="68" height="44" aria-hidden="true" className="shrink-0 overflow-hidden">
+            <image href="/logo.png" width="500" height="500" />
+          </svg>
+          {!collapsed && (
+            <span aria-hidden="true" className="text-[20px] font-bold leading-[1.05] tracking-tight text-brand-text">
+              Arvello<br />Creative
+            </span>
+          )}
+        </Link>
         <button
-          onClick={() => setCollapsed(!collapsed)}
-          className={`p-1.5 rounded-lg text-brand-muted hover:text-brand-text hover:bg-brand-bg transition-colors ${collapsed ? "mx-auto mt-2" : ""
-            }`}
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls="sidebar-links"
+          onClick={() => setCollapsed(value => !value)}
+          className="grid size-11 shrink-0 place-items-center rounded-lg text-brand-muted hover:text-brand-text hover:bg-brand-bg"
           title={collapsed ? "Perluas Sidebar" : "Ciutkan Sidebar"}
         >
-          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
         </button>
       </div>
 
       {/* Quick Action */}
-      <div className="px-3 pt-4 pb-2">
+      <div className="px-3 pt-4 pb-2 [&>div:first-child]:w-full">
         <TransactionModal 
           customTrigger={
-            <div className={`flex items-center ${collapsed ? "justify-center" : "justify-center gap-2"} w-full py-2.5 px-3 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-xl transition-all shadow-sm active:scale-95 border border-brand-primary/20`}>
+            <button type="button" aria-label="Catat Transaksi" title="Catat Transaksi" className={`flex min-h-11 items-center ${collapsed ? "justify-center" : "justify-center gap-2"} w-full py-2.5 px-3 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-xl transition-all shadow-sm active:scale-95 border border-brand-primary/20`}>
               <Plus className="w-4 h-4 shrink-0" strokeWidth={2.5} />
               {!collapsed && <span className="text-sm font-semibold tracking-wide">Catat Transaksi</span>}
-            </div>
+            </button>
           }
         />
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
+      <nav id="sidebar-links" className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -113,6 +93,8 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              aria-label={item.label}
+              aria-current={isActive ? "page" : undefined}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all group relative min-h-[44px] ${isActive
                   ? "bg-brand-primary/10 text-brand-primary-dark font-semibold border-l-4 border-brand-primary -ml-1 pl-3"
                   : "text-brand-muted hover:text-brand-text hover:bg-brand-bg/50"
@@ -166,7 +148,7 @@ export function Sidebar() {
               window.location.href = "/login";
             }
           }}
-          className={`flex items-center gap-3 p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors w-full ${collapsed ? "justify-center" : ""}`}
+          className={`flex items-center gap-3 min-h-11 p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors w-full ${collapsed ? "justify-center" : ""}`}
           title="Logout"
         >
           <LogOut className="w-4 h-4 shrink-0" />

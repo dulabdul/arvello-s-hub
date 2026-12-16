@@ -1,4 +1,4 @@
-const CACHE_NAME = "arvello-hub-v3";
+const CACHE_NAME = "arvello-hub-v4";
 
 // Essential static shell assets to pre-cache on install
 const PRECACHE_ASSETS = [
@@ -60,7 +60,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.origin !== self.location.origin || request.mode === "navigate") return;
-  if (url.pathname.startsWith("/_next/static/") || PRECACHE_ASSETS.includes(url.pathname)) {
+  if (PRECACHE_ASSETS.includes(url.pathname)) {
     event.respondWith(caches.open(CACHE_NAME).then(async cache => {
       const hit = await cache.match(request);
       if (hit) return hit;

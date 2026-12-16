@@ -35,21 +35,21 @@ export function Topbar({
       className="sticky top-0 z-20 border-b border-brand-border bg-brand-bg/95 backdrop-blur-md transition-colors"
       style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
     >
-      <div className="h-14 sm:h-16 px-4 sm:px-6 flex items-center justify-between gap-2.5">
-        <div className="flex-1 min-w-0 pr-1">
-          <h2 className="text-base sm:text-xl font-bold text-brand-text font-serif tracking-tight truncate leading-tight">
+      <div className="flex min-h-[76px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 @lg:px-6">
+        <div className="min-w-0 flex-[1_1_13rem]">
+          <h2 className="text-lg font-bold leading-tight tracking-tight text-brand-text font-serif @lg:text-xl">
             {title}
           </h2>
           {subtitle && (
-            <p className="text-[11px] sm:text-xs text-brand-muted truncate hidden sm:block">
+            <p className="text-[11px] sm:text-xs text-brand-muted truncate hidden @lg:block">
               {subtitle}
             </p>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 @lg:gap-3">
           {/* Supabase connection indicator */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-success/10 text-brand-success border border-brand-success/20 text-[11px] font-medium">
+          <div className="hidden @3xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-success/10 text-brand-success border border-brand-success/20 text-[11px] font-medium">
             <Database className="w-3 h-3" />
             <span>Supabase DB</span>
             <span className="w-1.5 h-1.5 rounded-full bg-brand-success animate-pulse" />
