@@ -10,6 +10,7 @@ import { PROJECT_STATUS_MAP, INVOICE_STATUS_MAP } from "@/types/status";
 import { formatCurrency } from "@/lib/services/invoice/calculator";
 import { generateInvoicePDF } from "@/lib/services/invoice/pdf";
 import { ProjectData, InvoiceData } from "@/lib/db/store";
+import { getCached, setCached } from "@/lib/client/queryCache";
 import {
   Briefcase,
   Receipt,
@@ -34,8 +35,9 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialDashboard = getCached<DashboardData>("/api/dashboard") ?? null;
+  const [data, setData] = useState<DashboardData | null>(initialDashboard);
+  const [loading, setLoading] = useState(!initialDashboard);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [settleInvoice, setSettleInvoice] = useState<InvoiceData | null>(null);
 
@@ -48,6 +50,7 @@ export default function DashboardPage() {
         setLoadError(json.error || "Gagal memuat data dashboard.");
         return;
       }
+      setCached("/api/dashboard", json);
       setData(json);
     } catch (err) {
       console.error("Gagal memuat data dashboard:", err);

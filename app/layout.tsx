@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "Freelancer Hub",
     startupImage: [
       {
@@ -66,7 +66,7 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0047AB" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
     { media: "(prefers-color-scheme: dark)", color: "#121822" },
   ],
 };
@@ -98,8 +98,8 @@ export default function RootLayout({
           position="top-center"
           richColors
           closeButton
-          offset={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
-          mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
+          offset={{ top: "calc(var(--pwa-safe-top, env(safe-area-inset-top, 0px)) + 12px)" }}
+          mobileOffset={{ top: "calc(var(--pwa-safe-top, env(safe-area-inset-top, 0px)) + 12px)" }}
           style={{ zIndex: 100 }}
         />
       </body>

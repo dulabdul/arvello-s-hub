@@ -17,68 +17,103 @@ const projectSchema = z.object({
 export async function GET(request: Request) {
   const denied = await requireSession(request);
   if (denied) return denied;
-  const [projects, invoices, receipts] = await Promise.all([
-    prisma.project.findMany({
-      include: { client: true },
+
+  const lite = new URL(request.url).searchParams.get("lite") === "1";
+  if (lite) {
+    const projects = await prisma.project.findMany({
+      select: {
+        id: true,
+        clientId: true,
+        name: true,
+        value: true,
+        currency: true,
+        status: true,
+      },
       orderBy: { createdAt: "desc" },
-    }),
-    prisma.invoice.findMany({
-      where: { status: { not: "DRAFT" } },
-      select: { id: true, projectId: true, total: true, currency: true },
-    }),
-    prisma.transaction.findMany({
-      where: { invoiceId: { not: null }, voidedAt: null, type: "INCOME" },
-      select: { invoiceId: true, amount: true, currency: true },
-    }),
-  ]);
-
-  const paidByInvoice = new Map<string, number>();
-  for (const r of receipts) {
-    if (!r.invoiceId) continue;
-    paidByInvoice.set(r.invoiceId, (paidByInvoice.get(r.invoiceId) ?? 0) + r.amount);
+    });
+    return NextResponse.json(projects);
   }
 
-  const aggByProject = new Map<
-    string,
-    { billedAmount: number; paidAmount: number; remainingAmount: number; invoiceCount: number; defaultInvoiceId: string | null }
-  >();
+  const rows = await prisma.$queryRaw<
+    Array<{
+      id: string;
+      clientId: string;
+      name: string;
+      description: string | null;
+      status: string;
+      contractType: string;
+      value: number;
+      currency: string;
+      proposalId: string | null;
+      isPublished: boolean;
+      publicSummary: string | null;
+      stack: string[];
+      caseStudy: string | null;
+      demoUrl: string | null;
+      repoUrl: string | null;
+      startDate: Date | null;
+      deadline: Date | null;
+      createdAt: Date;
+      updatedAt: Date;
+      clientName: string;
+      clientCompany: string | null;
+      billedAmount: number;
+      paidAmount: number;
+      remainingAmount: number;
+      invoiceCount: number;
+      defaultInvoiceId: string | null;
+    }>
+  >`
+    WITH inv_paid AS (
+      SELECT "invoiceId", COALESCE(SUM("amount"), 0)::double precision AS paid
+      FROM "Transaction"
+      WHERE "invoiceId" IS NOT NULL AND "voidedAt" IS NULL AND "type" = 'INCOME'
+      GROUP BY "invoiceId"
+    ),
+    proj_inv AS (
+      SELECT
+        inv."projectId",
+        COALESCE(SUM(inv."total"), 0)::double precision AS billed_amount,
+        COALESCE(SUM(LEAST(inv."total", COALESCE(p.paid, 0))), 0)::double precision AS paid_amount,
+        COALESCE(SUM(GREATEST(0, inv."total" - COALESCE(p.paid, 0))), 0)::double precision AS remaining_amount,
+        COUNT(inv."id")::int AS invoice_count,
+        (ARRAY_AGG(inv."id" ORDER BY inv."createdAt" DESC))[1] AS default_invoice_id
+      FROM "Invoice" inv
+      LEFT JOIN inv_paid p ON p."invoiceId" = inv."id"
+      WHERE inv."status" <> 'DRAFT'
+      GROUP BY inv."projectId"
+    )
+    SELECT
+      pr."id", pr."clientId", pr."name", pr."description", pr."status",
+      pr."contractType", pr."value", pr."currency", pr."proposalId",
+      pr."isPublished", pr."publicSummary", pr."stack", pr."caseStudy",
+      pr."demoUrl", pr."repoUrl", pr."startDate", pr."deadline",
+      pr."createdAt", pr."updatedAt",
+      c."name" AS "clientName",
+      c."company" AS "clientCompany",
+      COALESCE(pi.billed_amount, 0)::double precision AS "billedAmount",
+      COALESCE(pi.paid_amount, 0)::double precision AS "paidAmount",
+      COALESCE(pi.remaining_amount, 0)::double precision AS "remainingAmount",
+      COALESCE(pi.invoice_count, 0)::int AS "invoiceCount",
+      pi.default_invoice_id AS "defaultInvoiceId"
+    FROM "Project" pr
+    JOIN "Client" c ON c."id" = pr."clientId"
+    LEFT JOIN proj_inv pi ON pi."projectId" = pr."id"
+    ORDER BY pr."createdAt" DESC
+  `;
 
-  for (const inv of invoices) {
-    const entry = aggByProject.get(inv.projectId) ?? {
-      billedAmount: 0,
-      paidAmount: 0,
-      remainingAmount: 0,
-      invoiceCount: 0,
-      defaultInvoiceId: null,
-    };
-    const paid = Math.min(inv.total, paidByInvoice.get(inv.id) ?? 0);
-    entry.billedAmount += inv.total;
-    entry.paidAmount += paid;
-    entry.remainingAmount += Math.max(0, inv.total - paid);
-    entry.invoiceCount += 1;
-    if (!entry.defaultInvoiceId) entry.defaultInvoiceId = inv.id;
-    aggByProject.set(inv.projectId, entry);
-  }
-
-  const mapped = projects.map((p) => {
-    const agg = aggByProject.get(p.id) ?? {
-      billedAmount: 0,
-      paidAmount: 0,
-      remainingAmount: 0,
-      invoiceCount: 0,
-      defaultInvoiceId: null,
-    };
+  const mapped = rows.map((p) => {
+    const billedAmount = Number(p.billedAmount ?? 0);
+    const paidAmount = Number(p.paidAmount ?? 0);
+    const remainingAmount = Number(p.remainingAmount ?? 0);
     return {
       ...p,
-      clientName: p.client.name,
-      clientCompany: p.client.company,
-      billedAmount: agg.billedAmount,
-      paidAmount: agg.paidAmount,
-      remainingAmount: agg.remainingAmount,
-      unbilledAmount: Math.max(0, p.value - agg.billedAmount),
-      overbilledAmount: Math.max(0, agg.billedAmount - p.value),
-      invoiceCount: agg.invoiceCount,
-      defaultInvoiceId: agg.defaultInvoiceId,
+      billedAmount,
+      paidAmount,
+      remainingAmount,
+      unbilledAmount: Math.max(0, p.value - billedAmount),
+      overbilledAmount: Math.max(0, billedAmount - p.value),
+      invoiceCount: Number(p.invoiceCount ?? 0),
     };
   });
 

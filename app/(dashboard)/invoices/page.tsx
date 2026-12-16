@@ -21,6 +21,7 @@ import {
   calculateTotal,
 } from "@/lib/services/invoice/calculator";
 import { generateInvoicePDF } from "@/lib/services/invoice/pdf";
+import { getCached, setCached } from "@/lib/client/queryCache";
 import {
   Receipt,
   Plus,
@@ -39,11 +40,14 @@ function InvoicesContent() {
   const preselectedProjectId = searchParams.get("projectId");
   const preselectedClientId = searchParams.get("clientId");
 
-  const [invoices, setInvoices] = useState<InvoiceData[]>([]);
-  const [clients, setClients] = useState<ClientData[]>([]);
-  const [projects, setProjects] = useState<ProjectData[]>([]);
+  const cachedInvoices = getCached<InvoiceData[]>("/api/invoices");
+  const cachedClients = getCached<ClientData[]>("/api/clients");
+  const cachedProjects = getCached<ProjectData[]>("/api/projects?lite=1");
+  const [invoices, setInvoices] = useState<InvoiceData[]>(cachedInvoices ?? []);
+  const [clients, setClients] = useState<ClientData[]>(cachedClients ?? []);
+  const [projects, setProjects] = useState<ProjectData[]>(cachedProjects ?? []);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedInvoices);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   // Modal State
@@ -105,7 +109,7 @@ function InvoicesContent() {
       const [invRes, clientRes, projRes] = await Promise.all([
         fetch("/api/invoices"),
         fetch("/api/clients"),
-        fetch("/api/projects"),
+        fetch("/api/projects?lite=1"),
       ]);
       
       if (!invRes.ok || !clientRes.ok || !projRes.ok) {
@@ -118,6 +122,9 @@ function InvoicesContent() {
         projRes.json(),
       ]);
       
+      setCached("/api/invoices", invData);
+      setCached("/api/clients", clientData);
+      setCached("/api/projects?lite=1", projData);
       setLoadFailed(false);
       setInvoices(invData);
       setClients(clientData);
@@ -756,11 +763,13 @@ function InvoicesContent() {
                   </div>
                   <div className="col-span-7 sm:col-span-3">
                     <CurrencyInput
+                      prefix={currency === "IDR" ? "Rp" : "$"}
+                      allowDecimal={currency !== "IDR"}
                       placeholder="Tarif"
                       required
                       value={Number(item.rate)}
                       onChange={(val) => handleItemChange(idx, "rate", val)}
-                      className="!h-9 !text-xs !pl-8"
+                      className="!h-9 !text-xs !pl-9"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-1 flex items-center justify-center">
@@ -804,9 +813,11 @@ function InvoicesContent() {
               <div>
                 <label className="text-[11px] text-slate-500">Diskon Khusus:</label>
                 <CurrencyInput
+                  prefix={currency === "IDR" ? "Rp" : "$"}
+                  allowDecimal={currency !== "IDR"}
                   value={Number(discount)}
                   onChange={(val) => setDiscount(val)}
-                  className="!h-8 mt-1 !text-xs !pl-8"
+                  className="!h-8 mt-1 !text-xs !pl-9"
                 />
               </div>
             </div>

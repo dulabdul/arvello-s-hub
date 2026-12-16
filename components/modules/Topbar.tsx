@@ -31,11 +31,11 @@ export function Topbar({
   };
 
   return (
-    <header 
+    <header
       className="sticky top-0 z-40 border-b border-brand-border bg-brand-bg/95 backdrop-blur-md transition-colors"
-      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+      style={{ paddingTop: "var(--pwa-safe-top, env(safe-area-inset-top, 0px))" }}
     >
-      <div className="flex min-h-[60px] sm:min-h-[72px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 @lg:px-6">
+      <div className="flex min-h-[64px] sm:min-h-[72px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-3 sm:py-2.5 @lg:px-6">
         <div className="min-w-0 flex-[1_1_13rem]">
           <h2 className="text-lg font-bold leading-tight tracking-tight text-brand-text font-serif @lg:text-xl">
             {title}

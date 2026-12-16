@@ -15,6 +15,13 @@
     --color-warning: #D97706;
     --color-danger: #C53030;
     --color-info: #E1EFFE;
+    --pwa-safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  @media (display-mode: standalone) {
+    :root {
+      --pwa-safe-top: max(env(safe-area-inset-top, 0px), 16px);
+    }
   }
 
   .dark {

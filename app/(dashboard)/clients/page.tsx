@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/Modal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Input } from "@/components/ui/Input";
 import { ClientData } from "@/lib/db/store";
+import { getCached, setCached } from "@/lib/client/queryCache";
 import { toast } from "sonner";
 import {
   Users,
@@ -25,8 +26,9 @@ import {
 import Link from "next/link";
 
 export default function ClientsPage() {
-  const [clients, setClients] = useState<ClientData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedClients = getCached<ClientData[]>("/api/clients");
+  const [clients, setClients] = useState<ClientData[]>(cachedClients ?? []);
+  const [loading, setLoading] = useState(!cachedClients);
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [clientToDelete, setClientToDelete] = useState<ClientData | null>(null);
@@ -48,6 +50,7 @@ export default function ClientsPage() {
     try {
       const res = await fetch("/api/clients");
       const data = await res.json();
+      setCached("/api/clients", data);
       setClients(data);
     } catch (err) {
       console.error(err);

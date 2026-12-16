@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Input, Select, CurrencyInput } from "@/components/ui/Input";
 import { ProjectData, ClientData } from "@/lib/db/store";
+import { getCached, setCached } from "@/lib/client/queryCache";
 import { ProjectStatus, PROJECT_STATUS_MAP } from "@/types/status";
 import { formatCurrency } from "@/lib/services/invoice/calculator";
 import { toast } from "sonner";
@@ -47,9 +48,11 @@ const KANBAN_COLUMNS: { status: ProjectStatus; label: string; colorClass: string
 ];
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<ProjectData[]>([]);
-  const [clients, setClients] = useState<ClientData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedProjects = getCached<ProjectData[]>("/api/projects");
+  const cachedClients = getCached<ClientData[]>("/api/clients");
+  const [projects, setProjects] = useState<ProjectData[]>(cachedProjects ?? []);
+  const [clients, setClients] = useState<ClientData[]>(cachedClients ?? []);
+  const [loading, setLoading] = useState(!cachedProjects);
   const [viewMode, setViewMode] = useState<"kanban" | "table">("kanban");
   const [searchQuery, setSearchQuery] = useState("");
   const [hideCompleted, setHideCompleted] = useState(false);
@@ -91,6 +94,8 @@ export default function ProjectsPage() {
         projRes.json(),
         clientRes.json(),
       ]);
+      setCached("/api/projects", projData);
+      setCached("/api/clients", clientData);
       setProjects(projData);
       setClients(clientData);
     } catch (err) {

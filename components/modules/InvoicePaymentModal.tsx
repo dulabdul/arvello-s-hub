@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { CurrencyInput, Input } from "@/components/ui/Input";
 import { InvoiceData } from "@/lib/db/store";
 import { formatCurrency } from "@/lib/services/invoice/calculator";
 import { minorToAmount, parseAmountToMinor } from "@/lib/services/invoice/balance";
@@ -50,7 +50,7 @@ export function InvoicePaymentModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const [amountInput, setAmountInput] = useState("");
+  const [amountValue, setAmountValue] = useState<number>(0);
   const [receivedOn, setReceivedOn] = useState(todayWibString);
   const [note, setNote] = useState("");
   const [paymentKey, setPaymentKey] = useState(createUuid);
@@ -69,7 +69,7 @@ export function InvoicePaymentModal({
       setBalance(data.balance);
       setPayments(data.payments ?? []);
       if (data.balance.remainingMinor > 0 && mode === "settle") {
-        setAmountInput(String(minorToAmount(data.balance.remainingMinor, currency)));
+        setAmountValue(minorToAmount(data.balance.remainingMinor, currency));
       }
     } finally {
       setLoading(false);
@@ -81,26 +81,25 @@ export function InvoicePaymentModal({
     setReceivedOn(todayWibString());
     setNote("");
     setPaymentKey(createUuid());
-    setAmountInput(
+    setAmountValue(
       initialMode === "settle" && invoice.remainingAmount !== undefined
-        ? String(invoice.remainingAmount)
-        : "",
+        ? invoice.remainingAmount
+        : 0,
     );
     loadPayments(invoice.id, invoice.currency, initialMode);
   }, [invoice, initialMode, loadPayments]);
 
   const previewRemaining = useMemo(() => {
     if (!invoice) return null;
-    const raw = Number(amountInput);
-    if (!amountInput || !Number.isFinite(raw) || raw <= 0) return null;
+    if (!amountValue || !Number.isFinite(amountValue) || amountValue <= 0) return null;
     try {
-      const minor = parseAmountToMinor(raw, invoice.currency);
+      const minor = parseAmountToMinor(amountValue, invoice.currency);
       const rem = balance.remainingMinor - minor;
       return rem;
     } catch {
       return null;
     }
-  }, [amountInput, balance.remainingMinor, invoice]);
+  }, [amountValue, balance.remainingMinor, invoice]);
 
   if (!invoice) return null;
 
@@ -110,7 +109,7 @@ export function InvoicePaymentModal({
   const totalDisplay = minorToAmount(balance.totalMinor, invoice.currency);
 
   const handleFillRemaining = () => {
-    setAmountInput(String(remainingDisplay));
+    setAmountValue(remainingDisplay);
     setPaymentKey(createUuid());
   };
 
@@ -119,7 +118,7 @@ export function InvoicePaymentModal({
     setError("");
     let amountMinor: number;
     try {
-      amountMinor = parseAmountToMinor(Number(amountInput), invoice.currency);
+      amountMinor = parseAmountToMinor(amountValue, invoice.currency);
       if (amountMinor <= 0) {
         setError("Nominal pembayaran harus lebih dari nol.");
         return;
@@ -158,7 +157,7 @@ export function InvoicePaymentModal({
           ? "Pelunasan invoice berhasil dicatat."
           : "Pembayaran DP/cicilan berhasil dicatat.",
       );
-      setAmountInput("");
+      setAmountValue(0);
       setNote("");
       setPaymentKey(createUuid());
       await loadPayments(invoice.id, invoice.currency, "partial");
@@ -254,16 +253,15 @@ export function InvoicePaymentModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
+              <CurrencyInput
                 label={`Nominal Diterima (${invoice.currency})`}
-                type="number"
-                step={invoice.currency === "IDR" ? "1" : "0.01"}
-                min={invoice.currency === "IDR" ? "1" : "0.01"}
+                prefix={invoice.currency === "IDR" ? "Rp" : "$"}
+                allowDecimal={invoice.currency !== "IDR"}
                 required
-                placeholder={invoice.currency === "IDR" ? "500000" : "10.00"}
-                value={amountInput}
-                onChange={(e) => {
-                  setAmountInput(e.target.value);
+                placeholder={invoice.currency === "IDR" ? "500.000" : "10,00"}
+                value={amountValue}
+                onChange={(val) => {
+                  setAmountValue(val);
                   setPaymentKey(createUuid());
                 }}
               />
@@ -307,7 +305,7 @@ export function InvoicePaymentModal({
               </Button>
               <Button
                 type="submit"
-                disabled={submitting || !amountInput || (previewRemaining !== null && previewRemaining < 0)}
+                disabled={submitting || amountValue <= 0 || (previewRemaining !== null && previewRemaining < 0)}
               >
                 {submitting ? "Menyimpan..." : "Catat pembayaran"}
               </Button>

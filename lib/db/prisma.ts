@@ -4,11 +4,11 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Re-instantiate in dev to pick up schema changes
+// Reuse single PrismaClient across requests/hot-reloads to avoid connection pool exhaustion
 export const prisma =
-  (process.env.NODE_ENV === "production" ? globalForPrisma.prisma : undefined) ??
+  globalForPrisma.prisma ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+globalForPrisma.prisma = prisma;

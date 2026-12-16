@@ -8,6 +8,34 @@ export interface EnrichedInvoiceBalance extends Balance {
   overdue: boolean;
 }
 
+export function computeEnrichedBalance(
+  inv: { total: number; currency: string; status: string; dueDate: Date },
+  receipts: Array<{ amount: number; currency: string }>,
+  now = new Date(),
+): EnrichedInvoiceBalance {
+  const totalMinor = parseAmountToMinor(inv.total, inv.currency);
+  let paidMinorRaw = 0;
+  const invCurr = inv.currency.toUpperCase();
+  for (const r of receipts) {
+    if (r.currency.toUpperCase() !== invCurr) continue;
+    paidMinorRaw += parseAmountToMinor(r.amount, inv.currency);
+  }
+  const paidMinor = Math.min(totalMinor, paidMinorRaw);
+  const bal = calculateBalance(totalMinor, paidMinor);
+  const todayWib = formatWibDate(now);
+  const overdue =
+    bal.remainingMinor > 0 &&
+    inv.status !== "DRAFT" &&
+    formatWibDate(inv.dueDate) < todayWib;
+
+  return {
+    ...bal,
+    paidAmount: minorToAmount(bal.paidMinor, inv.currency),
+    remainingAmount: minorToAmount(bal.remainingMinor, inv.currency),
+    overdue,
+  };
+}
+
 export async function getInvoiceBalances(
   ids: string[],
   now = new Date(),

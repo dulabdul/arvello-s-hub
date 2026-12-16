@@ -6,7 +6,12 @@ import { BalanceError, PaymentState } from "./balance";
 import { EnrichedInvoiceBalance } from "./balanceQuery";
 
 export function invoiceResponse(
-  i: Prisma.InvoiceGetPayload<{ include: { client: true; project: true } }>,
+  i: Prisma.InvoiceGetPayload<{
+    include: {
+      client: { select: { name: true; company: true; email: true } };
+      project: { select: { name: true } };
+    };
+  }>,
   balance?: EnrichedInvoiceBalance,
 ) {
   const paymentState: PaymentState =
