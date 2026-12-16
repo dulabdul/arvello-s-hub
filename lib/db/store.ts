@@ -31,6 +31,13 @@ export interface ProjectData {
   caseStudy?: string | null;
   demoUrl?: string | null;
   repoUrl?: string | null;
+  billedAmount?: number;
+  paidAmount?: number;
+  remainingAmount?: number;
+  unbilledAmount?: number;
+  overbilledAmount?: number;
+  invoiceCount?: number;
+  defaultInvoiceId?: string | null;
   createdAt: string;
 }
 
@@ -52,5 +59,9 @@ export interface InvoiceData {
   status: InvoiceStatus;
   dueDate: string;
   paidAt?: string | null;
+  paidAmount?: number;
+  remainingAmount?: number;
+  paymentState?: "UNPAID" | "PARTIAL" | "PAID";
+  overdue?: boolean;
   createdAt: string;
 }

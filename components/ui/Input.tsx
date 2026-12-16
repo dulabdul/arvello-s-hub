@@ -7,16 +7,19 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, className = "", ...props }, ref) => {
+  ({ label, error, hint, className = "", id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
     return (
       <div className="w-full flex flex-col gap-1.5">
         {label && (
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <label htmlFor={inputId} className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             {label}
             {props.required && <span className="text-rose-500 ml-0.5">*</span>}
           </label>
         )}
         <input
+          id={inputId}
           ref={ref}
           className={`h-11 px-3.5 rounded-lg border text-base sm:text-sm text-brand-text bg-brand-surface placeholder:text-brand-muted transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/20 focus-visible:border-brand-primary disabled:opacity-50 disabled:bg-brand-bg [&::-webkit-calendar-picker-indicator]:opacity-50 [&::-webkit-calendar-picker-indicator]:hover:opacity-100 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:dark:invert ${
             error

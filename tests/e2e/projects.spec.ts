@@ -96,6 +96,7 @@ test("projects lifecycle: two clients, status change activity, milestone complet
     const p1ActsAfterFail = await (await request.get(`/api/projects/${project1.id}/activities`)).json();
     expect(p1ActsAfterFail.activities.length).toBe(2);
   } finally {
+    await prisma.project.deleteMany({ where: { clientId: { in: [client1.id, client2.id] } } });
     await prisma.client.deleteMany({ where: { id: { in: [client1.id, client2.id] } } });
     await prisma.$disconnect();
   }

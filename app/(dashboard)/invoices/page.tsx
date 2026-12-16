@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Topbar } from "@/components/modules/Topbar";
 import { DataExportMenu } from "@/components/modules/DataExportMenu";
 import { SendInvoiceEmailModal } from "@/components/modules/SendInvoiceEmailModal";
+import { InvoicePaymentModal } from "@/components/modules/InvoicePaymentModal";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
@@ -58,10 +59,10 @@ function InvoicesContent() {
   ]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [markingPaid, setMarkingPaid] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [invoiceToDelete, setInvoiceToDelete] = useState<InvoiceData | null>(null);
   const [invoiceToEmail, setInvoiceToEmail] = useState<InvoiceData | null>(null);
+  const [paymentModal, setPaymentModal] = useState<{ invoice: InvoiceData; mode: "partial" | "settle" } | null>(null);
 
   const openCreateModal = React.useCallback((
     projList: ProjectData[],
@@ -125,6 +126,11 @@ function InvoicesContent() {
       // Auto-open modal if navigated with projectId query
       if (preselectedProjectId && preselectedClientId) {
         openCreateModal(projData, preselectedClientId, preselectedProjectId);
+      }
+      const targetInvoiceId = searchParams.get("invoiceId");
+      if (targetInvoiceId) {
+        const match = (invData as InvoiceData[]).find((i) => i.id === targetInvoiceId);
+        if (match) setPaymentModal({ invoice: match, mode: "partial" });
       }
     } catch {
       setLoadFailed(true);
@@ -244,30 +250,6 @@ function InvoicesContent() {
         : "Periksa koneksi dan muat ulang daftar invoice sebelum membuat tagihan lagi.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleMarkPaid = async (id: string) => {
-    setMarkingPaid(id);
-    try {
-      const res = await fetch(`/api/invoices/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "PAID" }),
-      });
-      if (res.ok) {
-        const updated: InvoiceData = await res.json();
-        setInvoices(previous => previous.map(item => item.id === id ? updated : item));
-        toast.success("Invoice ditandai lunas.");
-      } else {
-        const errData = await res.json().catch(() => null);
-        toast.error(errData?.error || "Gagal memperbarui status invoice");
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Muat ulang halaman untuk memeriksa status pembayaran.");
-    } finally {
-      setMarkingPaid(null);
     }
   };
 
@@ -475,11 +457,22 @@ function InvoicesContent() {
                         </td>
 
                         <td className="p-3.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusMeta?.badgeClass}`}
-                          >
-                            {statusMeta?.label}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                inv.paymentState === "PARTIAL"
+                                  ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900"
+                                  : statusMeta?.badgeClass
+                              }`}
+                            >
+                              {inv.paymentState === "PARTIAL" ? "Dibayar sebagian" : statusMeta?.label}
+                            </span>
+                            {inv.overdue && inv.status !== "OVERDUE" && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900">
+                                Terlambat
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="p-3.5 text-slate-500">
@@ -490,7 +483,12 @@ function InvoicesContent() {
                         </td>
 
                         <td className="p-3.5 font-bold text-slate-900 dark:text-slate-100">
-                          {formatCurrency(inv.total, inv.currency)}
+                          <div>{formatCurrency(inv.total, inv.currency)}</div>
+                          {inv.paymentState === "PARTIAL" && inv.remainingAmount !== undefined && (
+                            <div className="text-[11px] font-normal text-brand-primary">
+                              Sisa: {formatCurrency(inv.remainingAmount, inv.currency)}
+                            </div>
+                          )}
                         </td>
 
                         <td className="p-3.5 text-right space-x-2">
@@ -513,24 +511,29 @@ function InvoicesContent() {
 
                           {!isPaid ? (
                             <Button
-                              onClick={() => handleMarkPaid(inv.id)}
+                              onClick={() => setPaymentModal({ invoice: inv, mode: "partial" })}
                               size="sm"
                               variant="secondary"
-                              disabled={!!markingPaid || !!deletingId}
-                              className={`text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 ${markingPaid === inv.id ? 'opacity-75 cursor-wait' : ''}`}
-                              icon={markingPaid === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                              disabled={!!deletingId}
+                              className="text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300"
+                              icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                             >
-                              {markingPaid === inv.id ? "Memproses..." : "Tandai Lunas"}
+                              Catat pembayaran
                             </Button>
                           ) : (
-                            <span className="text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1 px-2">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Lunas
-                            </span>
+                            <Button
+                              onClick={() => setPaymentModal({ invoice: inv, mode: "partial" })}
+                              size="sm"
+                              variant="outline"
+                              icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                            >
+                              Riwayat
+                            </Button>
                           )}
 
                           <button
                             onClick={() => setInvoiceToDelete(inv)}
-                            disabled={!!markingPaid || !!deletingId}
+                            disabled={!!deletingId}
                             className={`p-1.5 text-slate-400 hover:text-rose-600 rounded ${deletingId === inv.id ? 'opacity-50 cursor-wait text-rose-600' : ''}`}
                             title="Hapus Invoice"
                           >
@@ -612,25 +615,31 @@ function InvoicesContent() {
 
                         {!isPaid ? (
                           <Button
-                            onClick={() => handleMarkPaid(inv.id)}
+                            onClick={() => setPaymentModal({ invoice: inv, mode: "partial" })}
                             size="sm"
                             variant="secondary"
-                            disabled={!!markingPaid || !!deletingId}
-                            className={`min-h-[40px] px-3 text-xs text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 ${markingPaid === inv.id ? 'opacity-75 cursor-wait' : ''}`}
-                            icon={markingPaid === inv.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                            disabled={!!deletingId}
+                            className="min-h-[40px] px-3 text-xs text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300"
+                            icon={<CheckCircle2 className="w-4 h-4" />}
                           >
-                            {markingPaid === inv.id ? "Memproses..." : "Tandai Lunas"}
+                            Catat pembayaran
                           </Button>
                         ) : (
-                          <span className="text-xs font-semibold text-emerald-600 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40">
-                            <CheckCircle2 className="w-4 h-4" /> Lunas
-                          </span>
+                          <Button
+                            onClick={() => setPaymentModal({ invoice: inv, mode: "partial" })}
+                            size="sm"
+                            variant="outline"
+                            className="min-h-[40px] px-3 text-xs"
+                            icon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                          >
+                            Riwayat
+                          </Button>
                         )}
                       </div>
 
                       <button
                         onClick={() => setInvoiceToDelete(inv)}
-                        disabled={!!markingPaid || !!deletingId}
+                        disabled={!!deletingId}
                         className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-rose-600 active:scale-95 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                         title="Hapus Invoice"
                         aria-label="Hapus Invoice"
@@ -836,6 +845,14 @@ function InvoicesContent() {
           </div>
         </form>
       </Modal>
+
+      {/* Modal Pembayaran DP & Pelunasan */}
+      <InvoicePaymentModal
+        invoice={paymentModal?.invoice ?? null}
+        initialMode={paymentModal?.mode}
+        onClose={() => setPaymentModal(null)}
+        onSaved={fetchData}
+      />
 
       {/* Modal Kirim Email Invoice */}
       <SendInvoiceEmailModal

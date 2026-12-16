@@ -492,8 +492,30 @@ export default function ProjectsPage() {
                             </div>
                           )}
                           <div className="font-bold text-slate-900 dark:text-slate-100 text-[12px] tracking-tight">
-                            {formatCurrency(p.value)}
+                            {formatCurrency(p.value, p.currency || "IDR")}
                           </div>
+                          {(p.invoiceCount ?? 0) > 0 ? (
+                            <div className="text-[10px] text-slate-500 flex items-center justify-between gap-2">
+                              <span>Masuk: {formatCurrency(p.paidAmount ?? 0, p.currency || "IDR")}</span>
+                              <Link
+                                href={
+                                  p.invoiceCount === 1 && p.defaultInvoiceId
+                                    ? `/invoices?invoiceId=${p.defaultInvoiceId}`
+                                    : `/invoices?projectId=${p.id}&clientId=${p.clientId}`
+                                }
+                                className="font-semibold text-brand-primary hover:underline"
+                              >
+                                Sisa: {formatCurrency(p.remainingAmount ?? 0, p.currency || "IDR")}
+                              </Link>
+                            </div>
+                          ) : (
+                            <Link
+                              href={`/invoices?projectId=${p.id}&clientId=${p.clientId}`}
+                              className="text-[10px] font-medium text-brand-primary hover:underline"
+                            >
+                              Belum ditagih · Buat Invoice
+                            </Link>
+                          )}
                         </div>
 
                         {/* Fast Status Transition Selector */}

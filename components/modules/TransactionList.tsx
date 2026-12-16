@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { TrendingUp, TrendingDown, Search, Filter, ChevronLeft, ChevronRight, ArrowUpDown } from "lucide-react";
 import { DeleteTransactionButton } from "./DeleteTransactionButton";
 import { Input, Select } from "@/components/ui/Input";
@@ -208,7 +209,16 @@ export function TransactionList({ transactions }: TransactionListProps) {
                     {trx.type === "INCOME" ? "+" : "-"} Rp {trx.amount.toLocaleString("id-ID")}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-right opacity-0 group-hover:opacity-100 transition-opacity">
-                    <DeleteTransactionButton id={trx.id} isInvoice={!!trx.invoiceId} />
+                    {trx.invoiceId ? (
+                      <Link
+                        href={`/invoices?invoiceId=${trx.invoiceId}`}
+                        className="text-xs font-medium text-brand-primary hover:underline"
+                      >
+                        Koreksi di Invoice
+                      </Link>
+                    ) : (
+                      <DeleteTransactionButton id={trx.id} isInvoice={false} />
+                    )}
                   </td>
                 </tr>
               ))

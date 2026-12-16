@@ -98,15 +98,27 @@ test("full freelancer lifecycle: proposal -> guest accept -> project -> mileston
     expect(invRes.status()).toBe(201);
     const invoice = await invRes.json();
 
-    // 8. Pay invoice -> verify dashboard & finance report increase by exactly 1,500,000
-    expect((await adminReq.put(`/api/invoices/${invoice.id}`, { data: { status: "PAID" } })).status()).toBe(200);
+    // 8. Pay invoice via DP/settlement API -> verify dashboard & finance report increase by exactly 1,500,000
+    const payRes = await adminReq.post(`/api/invoices/${invoice.id}/payments`, {
+      data: {
+        amountMinor: 1500000,
+        receivedOn: new Date(Date.now() + 7 * 3600_000).toISOString().split("T")[0],
+        paymentKey: crypto.randomUUID(),
+        note: "Pelunasan E2E",
+      },
+    });
+    expect(payRes.status()).toBe(201);
+    const paidBody = await payRes.json();
     const dashAfterPay = await (await adminReq.get("/api/dashboard")).json();
     const finAfterPay = await (await adminReq.get("/api/finance?currency=IDR&period=this_year")).json();
     expect(dashAfterPay.netProfitAmount).toBe(dashBefore.netProfitAmount + 1500000);
     expect(finAfterPay.summary.totalIncome).toBe(finBefore.summary.totalIncome + 1500000);
 
-    // 9. Cancel payment (PAID -> UNPAID) -> verify all numbers revert cleanly
-    expect((await adminReq.put(`/api/invoices/${invoice.id}`, { data: { status: "UNPAID" } })).status()).toBe(200);
+    // 9. Void payment -> verify all numbers revert cleanly
+    const voidRes = await adminReq.post(`/api/invoices/${invoice.id}/payments/${paidBody.paymentId}/void`, {
+      data: { reason: "Batal uji lifecycle" },
+    });
+    expect(voidRes.status()).toBe(200);
     const dashAfterCancel = await (await adminReq.get("/api/dashboard")).json();
     const finAfterCancel = await (await adminReq.get("/api/finance?currency=IDR&period=this_year")).json();
     expect(dashAfterCancel.netProfitAmount).toBe(dashBefore.netProfitAmount);
@@ -140,6 +152,9 @@ test("full freelancer lifecycle: proposal -> guest accept -> project -> mileston
   } finally {
     await adminContext.close();
     await guestContext.close();
+    await prisma.transaction.deleteMany({ where: { invoice: { client: { email: { in: [prospectEmail, `reject-${tag}@example.test`] } } } } });
+    await prisma.invoice.deleteMany({ where: { client: { email: { in: [prospectEmail, `reject-${tag}@example.test`] } } } });
+    await prisma.project.deleteMany({ where: { client: { email: { in: [prospectEmail, `reject-${tag}@example.test`] } } } });
     await prisma.proposal.deleteMany({ where: { id: { in: createdProposalIds } } });
     await prisma.client.deleteMany({ where: { email: { in: [prospectEmail, `reject-${tag}@example.test`] } } });
     await prisma.$disconnect();

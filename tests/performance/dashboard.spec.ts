@@ -65,6 +65,8 @@ test("dashboard loads under 2000ms p95 with 500 synthetic projects and 500 invoi
     console.log(`Dashboard perf (500 projects, 500 invoices): median=${median}ms p95=${p95}ms`);
     expect(p95).toBeLessThan(2000);
   } finally {
+    await prisma.invoice.deleteMany({ where: { clientId: client.id } });
+    await prisma.project.deleteMany({ where: { clientId: client.id } });
     await prisma.client.delete({ where: { id: client.id } });
     await prisma.$disconnect();
   }

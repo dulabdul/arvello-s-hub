@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Topbar } from "@/components/modules/Topbar";
+import { InvoicePaymentModal } from "@/components/modules/InvoicePaymentModal";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { PROJECT_STATUS_MAP, INVOICE_STATUS_MAP } from "@/types/status";
@@ -36,6 +37,7 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [settleInvoice, setSettleInvoice] = useState<InvoiceData | null>(null);
 
   const fetchDashboard = async () => {
     setLoadError(null);
@@ -58,21 +60,6 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchDashboard();
   }, []);
-
-  const handleMarkPaid = async (invoiceId: string) => {
-    try {
-      const res = await fetch(`/api/invoices/${invoiceId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "PAID" }),
-      });
-      if (res.ok) {
-        fetchDashboard();
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const handleDownloadPDF = (inv: InvoiceData) => {
     const doc = generateInvoicePDF({
@@ -334,10 +321,10 @@ export default function DashboardPage() {
 
                           {!isPaid && (
                             <button
-                              onClick={() => handleMarkPaid(inv.id)}
+                              onClick={() => setSettleInvoice(inv)}
                               className="w-9 h-9 flex items-center justify-center text-emerald-600 active:scale-95 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-all"
-                              title="Tandai Lunas"
-                              aria-label="Tandai Lunas"
+                              title="Lunasi sisa"
+                              aria-label="Lunasi sisa"
                             >
                               <CheckCircle2 className="w-4 h-4" />
                             </button>
@@ -367,6 +354,12 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      <InvoicePaymentModal
+        invoice={settleInvoice}
+        initialMode="settle"
+        onClose={() => setSettleInvoice(null)}
+        onSaved={fetchDashboard}
+      />
     </div>
   );
 }
