@@ -94,7 +94,14 @@ export default function RootLayout({
         <PwaProvider>
           {children}
         </PwaProvider>
-        <Toaster position="top-center" richColors closeButton />
+        <Toaster
+          position="top-center"
+          richColors
+          closeButton
+          offset={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
+          mobileOffset={{ top: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
+          style={{ zIndex: 100 }}
+        />
       </body>
     </html>
   );

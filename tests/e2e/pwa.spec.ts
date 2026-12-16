@@ -54,3 +54,28 @@ test("sidebar leaves the heading visible after collapse and expansion", async ({
     }
   }
 });
+
+test("mobile PWA keeps sticky header visible on scroll and clears safe-area for notifications", async ({ baseURL, context, page }) => {
+  await context.addCookies([{ url: baseURL!, name: sessionCookie, value: await encrypt({ user: { email: process.env.ADMIN_EMAIL! } }) }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/invoices");
+  await expect(page.locator(".z-\\[99999\\]")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 400));
+
+  const headerState = await page.locator("main header").evaluate((header) => {
+    const rect = header.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + 24, rect.top + 24);
+    return {
+      top: rect.top,
+      height: rect.height,
+      notCovered: Boolean(hit && header.contains(hit)),
+    };
+  });
+  expect(headerState.top).toBeGreaterThanOrEqual(0);
+  expect(headerState.top).toBeLessThanOrEqual(2);
+  expect(headerState.notCovered).toBe(true);
+
+  const navBox = await page.locator("nav").last().boundingBox();
+  expect(navBox).not.toBeNull();
+  expect(navBox!.y + navBox!.height).toBeLessThanOrEqual(845);
+});

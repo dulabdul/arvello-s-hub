@@ -45,14 +45,15 @@
   --font-serif: var(--font-playfair), Georgia, serif;
 }
 
-html, body {
+html {
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
-  position: relative;
 }
 
 body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background-color: var(--color-bg);
   color: var(--color-text-primary);
   font-family: var(--font-sans);

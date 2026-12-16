@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Moon, Sun, Database, Bell } from "lucide-react";
+import { Moon, Sun, Database } from "lucide-react";
 
 export function Topbar({
   title = "Dashboard",
@@ -32,10 +32,10 @@ export function Topbar({
 
   return (
     <header 
-      className="sticky top-0 z-20 border-b border-brand-border bg-brand-bg/95 backdrop-blur-md transition-colors"
-      style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
+      className="sticky top-0 z-40 border-b border-brand-border bg-brand-bg/95 backdrop-blur-md transition-colors"
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
-      <div className="flex min-h-[76px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 @lg:px-6">
+      <div className="flex min-h-[60px] sm:min-h-[72px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 @lg:px-6">
         <div className="min-w-0 flex-[1_1_13rem]">
           <h2 className="text-lg font-bold leading-tight tracking-tight text-brand-text font-serif @lg:text-xl">
             {title}
