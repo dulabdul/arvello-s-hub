@@ -36,7 +36,7 @@ test("invoice payments commit with their ledger entry", async (t) => {
   const change = (status: string) => PUT(request({ status }), context(id));
   const remove = () => DELETE(request({}), context(id));
   const read = (invoiceId = id) => prisma.invoice.findUniqueOrThrow({
-    where: { id: invoiceId }, include: { transaction: true },
+    where: { id: invoiceId }, include: { transactions: true },
   });
   assert.equal((await change("BAD")).status, 400);
   assert.equal((await DELETE(request({}), context(randomUUID()))).status, 404);
@@ -45,24 +45,24 @@ test("invoice payments commit with their ledger entry", async (t) => {
   assert.deepEqual(results.map(r => r.status), [200, 200]);
   const first = await read();
   assert.ok(first.paidAt);
-  assert.equal(first.transaction?.amount, 125000);
-  assert.equal(first.transaction.type, "INCOME");
-  assert.equal(first.transaction.currency, "IDR");
+  assert.equal(first.transactions[0]?.amount, 125000);
+  assert.equal(first.transactions[0].type, "INCOME");
+  assert.equal(first.transactions[0].currency, "IDR");
   assert.equal(await prisma.transaction.count({ where: { invoiceId: id } }), 1);
   assert.equal((await change("PAID")).status, 200);
   assert.deepEqual((await read()).paidAt, first.paidAt);
-  assert.equal((await deleteEntry(request({}), context(first.transaction.id))).status, 409);
-  await assert.rejects(updateTransaction(first.transaction.id, { amount: 1 }));
-  assert.deepEqual((await read()).transaction, first.transaction);
+  assert.equal((await deleteEntry(request({}), context(first.transactions[0].id))).status, 409);
+  await assert.rejects(updateTransaction(first.transactions[0].id, { amount: 1 }));
+  assert.deepEqual((await read()).transactions[0], first.transactions[0]);
 
   assert.equal((await change("UNPAID")).status, 200);
   const unpaid = await read();
-  assert.equal(unpaid.transaction, null);
+  assert.equal(unpaid.transactions.length, 0);
   assert.equal(unpaid.paidAt, null);
 
   const paid = await read(await create("PAID", "USD"));
-  assert.equal(paid.transaction?.currency, "USD");
-  assert.equal(paid.transaction.amount, 125000);
+  assert.equal(paid.transactions[0]?.currency, "USD");
+  assert.equal(paid.transactions[0].amount, 125000);
   assert.ok(paid.paidAt);
   assert.equal((paid.items as { amount: number }[])[0].amount, 125000);
 
@@ -85,7 +85,7 @@ test("invoice payments commit with their ledger entry", async (t) => {
   assert.deepEqual(await read(), unpaid);
   assert.equal((await change("PAID")).status, 200);
   const restored = await read();
-  assert.equal(restored.transaction?.amount, 125000);
+  assert.equal(restored.transactions[0]?.amount, 125000);
   await failWrite("DELETE", "Transaction", () => change("UNPAID"));
   assert.deepEqual(await read(), restored);
   await failWrite("DELETE", "Invoice", remove);

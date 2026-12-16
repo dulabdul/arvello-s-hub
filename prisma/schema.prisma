@@ -67,7 +67,7 @@ model Project {
   activities ProjectActivity[]
   id           String        @id @default(uuid())
   clientId     String
-  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   name         String
   description  String?
   status       ProjectStatus @default(LEAD)
@@ -98,9 +98,9 @@ model Invoice {
   sentAt DateTime?
   id          String        @id @default(uuid())
   projectId   String
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
   clientId    String
-  client      Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client      Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   number      String        @unique // e.g. INV-2026-001
   items       Json          // Array of { description: string, quantity: number, rate: number, amount: number }
   subtotal    Float         @default(0)
@@ -111,9 +111,9 @@ model Invoice {
   status      InvoiceStatus @default(DRAFT)
   dueDate     DateTime
   paidAt      DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  transaction Transaction?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  transactions Transaction[]
 }
 
 enum TransactionType {
@@ -122,19 +122,25 @@ enum TransactionType {
 }
 
 model Transaction {
-  currency String @default("IDR")
+  currency    String          @default("IDR")
   id          String          @id @default(uuid())
   type        TransactionType
   amount      Float
   category    String
   description String?
   date        DateTime        @default(now())
-  
-  invoiceId   String?         @unique
-  invoice     Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  
+
+  invoiceId   String?
+  invoice     Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  paymentKey  String?         @unique
+  voidedAt    DateTime?
+  voidReason  String?
+  paymentNote String?
+
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
+
+  @@index([invoiceId, voidedAt, date])
 }
 
 enum ProposalStatus {

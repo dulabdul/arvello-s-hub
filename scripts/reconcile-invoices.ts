@@ -33,7 +33,7 @@ async function main() {
     await prisma.$transaction(async tx => {
       const issues = await report(tx);
       const invoices = await tx.invoice.findMany({
-        where: { id: { in: ids } }, include: { transaction: true },
+        where: { id: { in: ids } }, include: { transactions: true },
       });
       if (invoices.length !== ids.length ||
           invoices.some(i => !issues.some(issue => issue.invoiceId === i.id))) {

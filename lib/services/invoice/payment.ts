@@ -42,14 +42,25 @@ export async function syncIncome(tx: Tx, invoice: Invoice) {
     description: `Pelunasan Invoice ${invoice.number}`,
     date: invoice.paidAt,
   };
-  await tx.transaction.upsert({ where, create: { ...where, ...data }, update: data });
+  const existing = await tx.transaction.findFirst({ where });
+  if (existing) {
+    await tx.transaction.update({ where: { id: existing.id }, data });
+  } else {
+    await tx.transaction.create({
+      data: {
+        ...where,
+        ...data,
+        paymentKey: `legacy:${invoice.id}`,
+      },
+    });
+  }
 }
 
 export function setInvoiceStatus(id: string, status: InvoiceStatus): Promise<Prisma.InvoiceGetPayload<{ include: typeof relations }>> {
   return atomic(async tx => {
     const previous = await lockInvoice(tx, id);
     if (previous.status === status) {
-      const entry = await tx.transaction.findUnique({ where: { invoiceId: id } });
+      const entry = await tx.transaction.findFirst({ where: { invoiceId: id, voidedAt: null } });
       if (status === "PAID" ? !previous.paidAt || !entry || entry.type !== "INCOME" ||
           entry.amount !== previous.total || entry.currency !== previous.currency : !!entry) {
         throw new PaymentError(409, "Periksa pembayaran dan transaksi terkait sebelum mengubah status.");
