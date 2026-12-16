@@ -879,6 +879,7 @@ function InvoicesContent() {
 
       {/* Modal Pembayaran DP & Pelunasan */}
       <InvoicePaymentModal
+        key={paymentModal?.invoice.id ?? "closed"}
         invoice={paymentModal?.invoice ?? null}
         initialMode={paymentModal?.mode}
         onClose={() => setPaymentModal(null)}
@@ -887,6 +888,7 @@ function InvoicesContent() {
 
       {/* Modal Kirim Email Invoice */}
       <SendInvoiceEmailModal
+        key={invoiceToEmail?.id ?? "closed"}
         invoice={invoiceToEmail}
         onClose={() => setInvoiceToEmail(null)}
         onQueued={fetchData}

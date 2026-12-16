@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { CurrencyInput, Input } from "@/components/ui/Input";
@@ -33,20 +33,48 @@ function createUuid(): string {
   });
 }
 
+interface ModalBalanceState {
+  totalMinor: number;
+  paidMinor: number;
+  remainingMinor: number;
+  paymentState: "UNPAID" | "PARTIAL" | "PAID";
+}
+
+function deriveInitialBalance(invoice: InvoiceData | null): ModalBalanceState {
+  if (!invoice) {
+    return { totalMinor: 0, paidMinor: 0, remainingMinor: 0, paymentState: "UNPAID" };
+  }
+  try {
+    const totalMinor = parseAmountToMinor(invoice.total, invoice.currency);
+    const paidAmount =
+      invoice.paidAmount !== undefined
+        ? invoice.paidAmount
+        : invoice.status === "PAID"
+          ? invoice.total
+          : 0;
+    const paidMinor = Math.min(totalMinor, Math.max(0, parseAmountToMinor(paidAmount, invoice.currency)));
+    const remainingMinor = Math.max(0, totalMinor - paidMinor);
+    const paymentState: "UNPAID" | "PARTIAL" | "PAID" =
+      remainingMinor === 0 && totalMinor > 0
+        ? "PAID"
+        : paidMinor > 0
+          ? "PARTIAL"
+          : "UNPAID";
+    return { totalMinor, paidMinor, remainingMinor, paymentState };
+  } catch {
+    return { totalMinor: 0, paidMinor: 0, remainingMinor: 0, paymentState: "UNPAID" };
+  }
+}
+
 export function InvoicePaymentModal({
   invoice,
   initialMode = "partial",
   onClose,
   onSaved,
 }: InvoicePaymentModalProps) {
-  const [balance, setBalance] = useState({
-    totalMinor: 0,
-    paidMinor: 0,
-    remainingMinor: 0,
-    paymentState: "UNPAID" as "UNPAID" | "PARTIAL" | "PAID",
-  });
+  const [balance, setBalance] = useState<ModalBalanceState>(() => deriveInitialBalance(invoice));
   const [payments, setPayments] = useState<PaymentReceiptItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(invoice));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -55,38 +83,81 @@ export function InvoicePaymentModal({
   const [note, setNote] = useState("");
   const [paymentKey, setPaymentKey] = useState(createUuid);
 
+  const activeInvoiceIdRef = useRef<string | null>(invoice?.id ?? null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const loadPayments = useCallback(async (invoiceId: string, currency: string, mode: "partial" | "settle") => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    activeInvoiceIdRef.current = invoiceId;
+
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/invoices/${invoiceId}/payments`);
+      const res = await fetch(`/api/invoices/${invoiceId}/payments`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (controller.signal.aborted || activeInvoiceIdRef.current !== invoiceId) return;
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (controller.signal.aborted || activeInvoiceIdRef.current !== invoiceId) return;
         setError(err.error || "Gagal memuat saldo pembayaran.");
         return;
       }
       const data = await res.json();
+      if (controller.signal.aborted || activeInvoiceIdRef.current !== invoiceId) return;
       setBalance(data.balance);
       setPayments(data.payments ?? []);
       if (data.balance.remainingMinor > 0 && mode === "settle") {
         setAmountValue(minorToAmount(data.balance.remainingMinor, currency));
       }
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      if (activeInvoiceIdRef.current === invoiceId) {
+        setError("Gagal memuat saldo pembayaran.");
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted && activeInvoiceIdRef.current === invoiceId) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!invoice) return;
+    if (!invoice) {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+      activeInvoiceIdRef.current = null;
+      setBalance(deriveInitialBalance(null));
+      setPayments([]);
+      setError("");
+      setLoading(false);
+      setSubmitting(false);
+      setAmountValue(0);
+      setNote("");
+      return;
+    }
+
+    const initialBal = deriveInitialBalance(invoice);
+    setBalance(initialBal);
+    setPayments([]);
+    setError("");
+    setSubmitting(false);
     setReceivedOn(todayWibString());
     setNote("");
     setPaymentKey(createUuid());
     setAmountValue(
-      initialMode === "settle" && invoice.remainingAmount !== undefined
-        ? invoice.remainingAmount
+      initialMode === "settle" && initialBal.remainingMinor > 0
+        ? minorToAmount(initialBal.remainingMinor, invoice.currency)
         : 0,
     );
-    loadPayments(invoice.id, invoice.currency, initialMode);
+    void loadPayments(invoice.id, invoice.currency, initialMode);
+
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [invoice, initialMode, loadPayments]);
 
   const previewRemaining = useMemo(() => {
@@ -323,7 +394,7 @@ export function InvoicePaymentModal({
           {loading ? (
             <p className="text-xs text-brand-muted">Memuat riwayat...</p>
           ) : (
-            <PaymentHistory payments={payments} onVoid={handleVoid} busy={submitting} />
+            <PaymentHistory key={invoice.id} payments={payments} onVoid={handleVoid} busy={submitting} />
           )}
         </div>
       </div>

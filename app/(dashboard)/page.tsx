@@ -358,6 +358,7 @@ export default function DashboardPage() {
         </div>
       </div>
       <InvoicePaymentModal
+        key={settleInvoice?.id ?? "closed"}
         invoice={settleInvoice}
         initialMode="settle"
         onClose={() => setSettleInvoice(null)}
