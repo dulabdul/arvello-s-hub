@@ -32,3 +32,12 @@ Tanggal pembaruan: 16 Desember 2026 WIB
 - **Selisih pembukuan:** hentikan penulisan invoice terkait, simpan snapshot database, jalankan `scripts/reconcile-invoices.ts` dalam mode baca saja sebelum koreksi transaksional.
 - **Migrasi gagal:** hentikan promosi aplikasi dan periksa `prisma migrate status`; versi aplikasi lama tetap melayani trafik.
 - **Rollback aplikasi:** kembalikan deployment Vercel ke artefak kompatibel terakhir; utamakan migrasi korektif yang mempertahankan data daripada reset database.
+
+## 6. Transisi Skema DP & Pelunasan Bertahap (DP09)
+- **Sebelum migrasi `202612160003_invoice_receipts`:**
+  1. Jalankan `npx tsx scripts/audit-invoice-payments.ts` pada salinan target dan tinjau seluruh `SUSPECTED_MANUAL_DP` bersama pemilik. Jangan menghubungkan nominal mirip secara otomatis.
+  2. Hentikan penulis lama (mode maintenance / blokir penulisan) dan set `EMAIL_WORKER_PAUSED=true` sebelum mencabut indeks unik `Transaction_invoiceId_key`.
+  3. Migrasi otomatis menolak data ambigu (`DO $$ ... RAISE EXCEPTION`) jika ada duplikat atau ketidakcocokan mata uang.
+- **Rollback vs Fix-Forward:**
+  - **Sebelum pembayaran bertahap pertama tercatat:** aman mengembalikan artefak aplikasi sebelumnya dan memulihkan dump pra-migrasi ke database target jika diperlukan.
+  - **Setelah ada pembayaran bertahap (>1 penerimaan pada satu invoice):** hentikan penulis & worker, simpan backup terbaru, dan lakukan **fix-forward**. Jangan pernah mengaktifkan kembali penulis 1-transaksi lama atau memulihkan dump lama di atas penerimaan baru.
