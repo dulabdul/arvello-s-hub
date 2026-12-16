@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { PaymentError } from "./payment";
+import { BalanceError } from "./balance";
 
 export function invoiceResponse(i: Prisma.InvoiceGetPayload<{ include: { client: true, project: true } }>) {
   return {
@@ -18,6 +19,7 @@ export function invoiceResponse(i: Prisma.InvoiceGetPayload<{ include: { client:
 export function paymentFailure(error: unknown) {
   const fail = (status: number, message: string) => NextResponse.json({ error: message }, { status });
   if (error instanceof PaymentError) return fail(error.status, error.message);
+  if (error instanceof BalanceError) return fail(error.status, error.message);
   if (error instanceof ZodError) return fail(400, error.issues[0].message);
   if (error instanceof SyntaxError) return fail(400, "Periksa format data.");
   if (error instanceof Prisma.PrismaClientKnownRequestError) {

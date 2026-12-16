@@ -2,7 +2,6 @@ import { Prisma } from "@prisma/client";
 import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { prisma } from "@/lib/db/prisma";
-import { syncIncome } from "@/lib/services/invoice/payment";
 
 async function report(tx: Prisma.TransactionClient) {
   return tx.$queryRaw<{ invoiceId: string; issue: string }[]>`
@@ -40,7 +39,23 @@ async function main() {
         throw new Error("Select only existing invoices from the current discrepancy report.");
       }
       await writeFile(snapshot, JSON.stringify(invoices, null, 2), { flag: "wx", mode: 0o600 });
-      for (const invoice of invoices) await syncIncome(tx, invoice);
+      for (const invoice of invoices) {
+        const active = invoice.transactions.filter((t) => !t.voidedAt);
+        if (invoice.status === "PAID" && active.length === 0 && invoice.paidAt) {
+          await tx.transaction.create({
+            data: {
+              invoiceId: invoice.id,
+              type: "INCOME",
+              amount: invoice.total,
+              currency: invoice.currency,
+              category: "Pembayaran Invoice",
+              description: `Pelunasan Invoice ${invoice.number}`,
+              date: invoice.paidAt,
+              paymentKey: `legacy-reconcile:${invoice.id}`,
+            },
+          });
+        }
+      }
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
   console.log(JSON.stringify(await report(prisma), null, 2));

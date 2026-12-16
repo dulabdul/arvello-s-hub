@@ -82,10 +82,23 @@ export async function DELETE(
   const denied = await requireSession(_request);
   if (denied) return denied;
   const { id } = await params;
+  const [hasInvoices, hasProjects] = await Promise.all([
+    prisma.invoice.count({ where: { clientId: id } }),
+    prisma.project.count({ where: { clientId: id } }),
+  ]);
+  if (hasInvoices > 0 || hasProjects > 0) {
+    return NextResponse.json(
+      { error: "Klien yang memiliki proyek, invoice, atau riwayat pembayaran tidak dapat dihapus." },
+      { status: 409 },
+    );
+  }
   try {
     await prisma.client.delete({ where: { id } });
   } catch {
-    // Ignore if already deleted
+    return NextResponse.json(
+      { error: "Klien tidak dapat dihapus karena masih memiliki data terkait." },
+      { status: 409 },
+    );
   }
   return NextResponse.json({ success: true });
 }
