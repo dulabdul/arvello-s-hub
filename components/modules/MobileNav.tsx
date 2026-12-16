@@ -84,11 +84,14 @@ export function MobileNav() {
 
           if (item.href === "#action") {
             return (
-              <div key="action" className="relative flex flex-col items-center justify-center min-w-[60px] h-12 z-10">
+              <div key="action" className="flex items-center justify-center min-w-[56px] h-12">
                 <TransactionModal 
                   customTrigger={
-                    <div className="absolute -top-8 left-1/2 -translate-x-1/2 flex items-center justify-center w-14 h-14 bg-brand-primary text-white rounded-full shadow-lg shadow-brand-primary/40 transition-transform active:scale-95 border-4 border-white dark:border-slate-900">
-                      <Icon className="w-7 h-7" strokeWidth={2.5} />
+                    <div
+                      aria-label="Catat Transaksi Cepat"
+                      className="flex items-center justify-center w-12 h-11 bg-brand-primary text-white rounded-2xl shadow-md shadow-brand-primary/30 transition-transform active:scale-95"
+                    >
+                      <Icon className="w-6 h-6" strokeWidth={2.5} />
                     </div>
                   }
                 />
