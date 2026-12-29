@@ -37,7 +37,7 @@ Proyek ini tidak memakai GitHub Actions. Setiap push ke `main` langsung dirilis 
 | `arvello-deliveries` | tiap 5 menit, hanya kalau ada antrean | mencoba lagi email yang gagal |
 | `arvello-cron-log` | sekali sehari | menghapus log jadwal yang lebih dari 7 hari |
 
-Pesan Telegram lewat OPS Monitor (`cf_dashboard-26`, `docs/ops-monitor.md`) dengan pelapor `arvello-hub`, ke topik "Arvello Hub". Setiap pesan punya id tetap, jadi panggilan berulang tidak membuat pesan dobel.
+Pesan Telegram lewat OPS Monitor (`cf_dashboard-26`, `docs/ops-monitor.md`) dengan pelapor `arvello-hub`. Nama topiknya diambil dari kolom `project` di `ops_reporters`, yaitu "Arvello Hub". Setiap pesan punya id tetap, jadi panggilan berulang tidak membuat pesan dobel.
 
 Setelah `CRON_SECRET` atau alamat aplikasi berubah, jalankan lagi perintah `--apply`.
 

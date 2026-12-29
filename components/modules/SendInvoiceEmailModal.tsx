@@ -28,6 +28,12 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELLED: "dibatalkan",
 };
 
+async function loadDeliveries(url: string, signal?: AbortSignal): Promise<Delivery[]> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error("Riwayat email gagal dimuat");
+  return (await res.json()).deliveries ?? [];
+}
+
 export function SendInvoiceEmailModal({
   invoice,
   onClose,
@@ -46,9 +52,8 @@ export function SendInvoiceEmailModal({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(url, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error())))
-      .then((data) => setDeliveries(data.deliveries ?? []))
+    loadDeliveries(url, controller.signal)
+      .then(setDeliveries)
       .catch(() => {
         if (!controller.signal.aborted) setError("Riwayat email gagal dimuat. Periksa dulu apakah invoice ini sudah pernah dikirim.");
       });
@@ -62,11 +67,13 @@ export function SendInvoiceEmailModal({
     try {
       const { status } = await sendJson<{ status: string }>(url, "POST", { recipientEmail, resend });
       if (status === "SENT") toast.success(`${invoice.number} terkirim ke ${recipientEmail}.`);
-      else toast.warning(`Layanan email sedang sibuk. ${invoice.number} dicoba lagi otomatis dalam beberapa menit.`);
+      else toast.warning(`${invoice.number} belum terkirim. Email masuk antrean dan dikirim otomatis saat layanan email siap.`);
       onSent();
       onClose();
     } catch (cause) {
       setError(errorText(cause, "Email belum dikirim. Periksa koneksi, lalu coba lagi."));
+      // The failed attempt is in the history now, and the choice to send again appears with it.
+      loadDeliveries(url).then(setDeliveries, () => {});
     } finally {
       setSending(false);
     }

@@ -33,7 +33,7 @@ export async function proxy(request: NextRequest) {
   if (session) return NextResponse.next();
   if (path.startsWith("/api/")) return unauthorized();
   const loginUrl = new URL("/login", request.url);
-  if (path !== "/") loginUrl.searchParams.set("next", path);
+  if (path !== "/") loginUrl.searchParams.set("next", path + request.nextUrl.search);
   return NextResponse.redirect(loginUrl);
 }
 

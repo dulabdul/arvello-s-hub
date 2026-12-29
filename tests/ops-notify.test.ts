@@ -49,6 +49,8 @@ test("long names, line breaks and unusable links never make a message invalid", 
   assert.equal(sent.fields.length, 8);
   assert.ok(sent.fields.every(([label, value]) => label.length === 40 && value.length === 300 && !value.includes("\n")));
   assert.equal(sent.url, "");
+  await notifyOps([event("b", { title: "🌐".repeat(300) })], { fetchImpl });
+  assert.ok(calls[1].body.p_events[0].title.isWellFormed());
 }));
 
 test("does nothing until it is set up, or when there is nothing to say", async () => {

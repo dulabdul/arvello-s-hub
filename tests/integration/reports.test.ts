@@ -79,6 +79,13 @@ test("period report respects WIB boundaries, separates IDR/USD, and reflects can
       { month: "2026-12", income: 125000, expense: 25000 },
     ]);
 
+    // December has income and costs outside 15 Nov to 9 Dec, which the report months must leave out.
+    const clipped = await getPeriodReport(new Date("2026-11-14T17:00:00Z"), new Date("2026-12-09T17:00:00Z"), "IDR");
+    assert.equal(clipped.periodMonths.length, 2);
+    assert.equal(clipped.periodMonths.reduce((sum, month) => sum + month.income, 0), clipped.totalIncome);
+    assert.equal(clipped.periodMonths.reduce((sum, month) => sum + month.expense, 0), clipped.totalExpense);
+    assert.ok(clipped.monthlyData.at(-1)!.income + clipped.monthlyData.at(-1)!.expense > clipped.periodMonths[1].income + clipped.periodMonths[1].expense);
+
     const decUsd = await getPeriodReport(decRange.start, decRange.endExclusive, "USD");
     assert.equal(decUsd.transactions.length, 1);
     assert.equal(decUsd.totalIncome, 10);

@@ -172,17 +172,17 @@ export async function processInvoiceMailDeliveries(
   return deliverPending(now, {
     ...options,
     async shouldSend(message: EmailMessage) {
-      if (message.kind === "INVOICE_SEND") {
-        const payload = (message.payload ?? {}) as { to?: string; remainingMinor?: number };
-        const bal = (await getInvoiceBalances([message.sourceId], now)).get(message.sourceId);
-        if (bal && payload.to && payload.remainingMinor !== bal.remainingMinor) {
-          const refreshed = await buildInvoiceMailPayload(message.sourceId, payload.to);
-          await prisma.emailDelivery.update({
-            where: { id: message.id },
-            data: { payload: refreshed.payload },
-          });
-          message.payload = refreshed.payload;
-        }
+      // Reminders go to Telegram now. Ones still queued from before must not reach a client.
+      if (message.kind !== "INVOICE_SEND") return false;
+      const payload = (message.payload ?? {}) as { to?: string; remainingMinor?: number };
+      const bal = (await getInvoiceBalances([message.sourceId], now)).get(message.sourceId);
+      if (bal && payload.to && payload.remainingMinor !== bal.remainingMinor) {
+        const refreshed = await buildInvoiceMailPayload(message.sourceId, payload.to);
+        await prisma.emailDelivery.update({
+          where: { id: message.id },
+          data: { payload: refreshed.payload },
+        });
+        message.payload = refreshed.payload;
       }
       return true;
     },

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../lib/db/prisma";
-import type { EmailProvider, EmailSendResult } from "../../lib/services/email/delivery";
+import { enqueue, type EmailProvider, type EmailSendResult } from "../../lib/services/email/delivery";
 import {
   queueInvoiceEmail,
   sendInvoiceEmail,
@@ -137,6 +137,13 @@ test("invoice email handles validation, double-click, provider failure, paid gua
     assert.equal(sent.status, "SENT");
     assert.deepEqual(recipients, ["salah@example.test", "benar@example.test", "benar@example.test"]);
     assert.equal((await prisma.emailDelivery.findFirstOrThrow({ where: { sourceId: waiting.id } })).status, "PENDING");
+
+    // 8. A client reminder queued before the move to Telegram is dropped, not sent
+    const oldKey = `invoice:reminder:${direct.id}`;
+    await enqueue(oldKey, direct.id, { kind: "INVOICE_REMINDER", payload: { to: "klien@example.test" } });
+    await processInvoiceMailDeliveries(new Date(), { key: oldKey, provider: reply({ outcome: "sent", providerId: "p" }) });
+    assert.equal((await prisma.emailDelivery.findUniqueOrThrow({ where: { key: oldKey } })).status, "CANCELLED");
+    assert.equal(recipients.length, 3);
   } finally {
     await prisma.emailDelivery.deleteMany({ where: { sourceId: { in: createdInvoiceIds } } });
     await removeClients([client.id, clientNoEmail.id]);

@@ -1,3 +1,4 @@
+import { wibDate } from "@/lib/dates";
 import { prisma } from "@/lib/db/prisma";
 import {
   buildReportCsv,
@@ -128,6 +129,13 @@ export async function getPeriodReport(
   const transactions = rawTransactions.map((row) => ({ ...row, invoiceClientId: undefined, invoiceClientName: undefined }));
   const summary = summarizeTransactions(transactions, normalizedCurrency);
 
+  // The chart shows whole months. A report counts only what falls inside its own dates.
+  const periodMonths = monthlyData.filter(({ inPeriod }) => inPeriod).map(({ name, month }) => {
+    const rows = transactions.filter(({ date }) => wibDate(date).startsWith(month));
+    const { totalIncome, totalExpense } = summarizeTransactions(rows, normalizedCurrency);
+    return { name, income: totalIncome, expense: totalExpense };
+  });
+
   const clientRevenueMinor: Record<string, { id: string; name: string; total: number }> = {};
 
   for (const t of rawTransactions) {
@@ -165,6 +173,7 @@ export async function getPeriodReport(
     transactions,
     ...summary,
     monthlyData,
+    periodMonths,
     pendingReceivables,
     topClients,
   };

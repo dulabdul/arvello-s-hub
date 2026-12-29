@@ -25,8 +25,9 @@ const EVENTS_PER_CALL = 20;
 export const MAX_FIELDS = 8;
 
 function fit(text: string, max: number): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > max ? `${line.slice(0, max - 3)}...` : line;
+  // By code point: half an emoji would make PostgreSQL refuse the whole call.
+  const characters = Array.from(text.replace(/\s+/g, " ").trim());
+  return characters.length > max ? `${characters.slice(0, max - 3).join("")}...` : characters.join("");
 }
 
 function withinLimits({ id, kind, title, fields, url = "" }: OpsEvent) {

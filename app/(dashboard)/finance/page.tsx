@@ -34,7 +34,6 @@ export default async function FinancePage(props: { searchParams: Promise<Record<
     getCashFlowProjection(currency),
   ]);
   const months = report.monthlyData;
-  const monthsInPeriod = months.filter((month) => month.inPeriod);
   const money = (amount: number) => formatCurrency(amount, currency);
 
   return (
@@ -52,7 +51,7 @@ export default async function FinancePage(props: { searchParams: Promise<Record<
             totalExpense: report.totalExpense,
             netProfit: report.netProfit,
             transactions: report.transactions,
-            monthlyData: monthsInPeriod.length > 1 ? monthsInPeriod : undefined,
+            monthlyData: report.periodMonths.length > 1 ? report.periodMonths : undefined,
             pendingReceivables: report.pendingReceivables,
             topClients: report.topClients,
           }}
