@@ -4,6 +4,8 @@
 
 - **`DATABASE_URL`** — koneksi runtime aplikasi melalui Transaction Pooler (port `6543`, `?pgbouncer=true`).
 - **`DIRECT_URL`** — koneksi langsung (port `5432`) khusus untuk `prisma migrate deploy`.
+- **Region:** `vercel.json` menjalankan aplikasi di Seoul (`icn1`) karena database ada di `ap-northeast-2`. Kalau database dipindah, ubah region ini juga.
+- **Data API Supabase:** peran `anon` dan `authenticated` tidak punya akses ke tabel mana pun, dan RLS aktif. Aplikasi masuk sebagai pemilik tabel, jadi tidak terpengaruh. Migrasi yang membuat tabel baru perlu menyertakan `ENABLE ROW LEVEL SECURITY`.
 
 ## 2. Pemisahan Variabel Vercel vs GitHub Actions
 
