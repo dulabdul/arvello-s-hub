@@ -32,6 +32,8 @@ export type DeliverPendingResult = {
 
 export type DeliverPendingOptions = {
   batchSize?: number;
+  /** Send only this message and leave the rest of the queue alone. */
+  key?: string;
   provider?: EmailProvider;
   paused?: boolean;
   onSent?: (message: EmailMessage, providerId: string) => Promise<void>;
@@ -184,6 +186,7 @@ export async function deliverPending(
       WHERE id IN (
         SELECT id FROM "EmailDelivery"
         WHERE status = 'PENDING' AND "nextAttemptAt" <= (${now} AT TIME ZONE 'UTC')
+          AND (${options?.key ?? null}::text IS NULL OR key = ${options?.key ?? null})
         ORDER BY "nextAttemptAt" ASC
         LIMIT ${batchSize}
         FOR UPDATE SKIP LOCKED

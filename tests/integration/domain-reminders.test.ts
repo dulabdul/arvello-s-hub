@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { prisma } from "../../lib/db/prisma";
 import {
   classifyDomainExpiryWib,
-  runDomainReminderDigest,
+  runDomainReminders,
   sortAndPaginateDomains,
 } from "../../lib/services/domains/reminders";
+import type { OpsEvent, OpsResult } from "../../lib/services/notify/ops";
 import { assertTestDatabase } from "../helpers/database";
 
 test("domain expiry WIB classification covers exact boundary days and null", () => {
@@ -39,49 +40,46 @@ test("domain sorting sorts entire dataset before pagination", () => {
   assert.deepEqual(page2.items.map((d) => d.name), ["z.test", "none.test"]);
 });
 
-test("domain reminder digest reserves members atomically, queues one email, handles concurrent cron, renewal cycle, and zero recipient", async () => {
+test("domain reminders post one message per threshold and retry until it is accepted", async () => {
   assertTestDatabase();
   const tag = crypto.randomUUID().slice(0, 8);
-  const now = new Date("2026-12-16T01:00:00.000Z"); // 2026-12-16 08:00 WIB
-  const d1Name = `crit-${tag}.example.test`;
-  const d2Name = `warn-${tag}.example.test`;
-  const d1Exp = new Date(now.getTime() + 2 * 86_400_000); // H-2 -> threshold 3
-  const d2Exp = new Date(now.getTime() + 10 * 86_400_000); // H-10 -> threshold 14
-
+  const now = new Date("2026-12-16T01:00:00.000Z");
+  const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000);
+  const answer = (result: Partial<OpsResult> = {}): OpsResult => ({ configured: true, accepted: 1, duplicates: 0, rejected: 0, ...result });
+  const sent: OpsEvent[] = [];
+  const notify = async (events: OpsEvent[]) => {
+    sent.push(...events);
+    return answer();
+  };
+  const ids: string[] = [];
   try {
-    const d1 = await prisma.domain.create({ data: { name: d1Name, expiresAt: d1Exp, registrar: "Cloudflare" } });
-    const d2 = await prisma.domain.create({ data: { name: d2Name, expiresAt: d2Exp, registrar: "Namecheap" } });
+    for (let i = 0; i < 10; i++) {
+      const { id } = await prisma.domain.create({ data: { name: `d${i}-${tag}.example.test`, expiresAt: inDays(i + 1), registrar: "Cloudflare" } });
+      ids.push(id);
+    }
+    const marked = () => prisma.domainReminderLog.count({ where: { domainId: { in: ids } } });
 
-    // 1. Zero recipient skips cleanly without creating logs or deliveries
-    const noRecip = await runDomainReminderDigest(now, { recipientEmail: "" });
-    assert.equal(noRecip.queued, false);
-    assert.equal(await prisma.domainReminderLog.count({ where: { domainId: { in: [d1.id, d2.id] } } }), 0);
+    await assert.rejects(runDomainReminders(now, { domainIdsFilter: ids, notify: async () => { throw new Error("down"); } }));
+    await assert.rejects(runDomainReminders(now, { domainIdsFilter: ids, notify: async () => answer({ accepted: 0, rejected: 1 }) }));
+    assert.equal((await runDomainReminders(now, { domainIdsFilter: ids, notify: async () => answer({ configured: false }) })).notified, false);
+    assert.equal(await marked(), 0);
 
-    // 2. Concurrent cron runs reserve members atomically and enqueue only ONE digest for our domains
-    const [r1, r2] = await Promise.all([
-      runDomainReminderDigest(now, { recipientEmail: "ops@example.test", domainIdsFilter: [d1.id, d2.id] }),
-      runDomainReminderDigest(now, { recipientEmail: "ops@example.test", domainIdsFilter: [d1.id, d2.id] }),
-    ]);
-    assert.equal(r1.alertCount + r2.alertCount, 2);
-    assert.equal((r1.queued ? 1 : 0) + (r2.queued ? 1 : 0), 1);
+    assert.deepEqual(await runDomainReminders(now, { domainIdsFilter: ids, notify }), { alertCount: 10, notified: true });
+    assert.equal(await marked(), 10);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].title, "🌐 10 domain segera habis");
+    assert.equal(sent[0].fields.length, 8);
+    assert.deepEqual(sent[0].fields[0], [`d0-${tag}.example.test`, "besok, 17 Des 2026, Cloudflare"]);
+    assert.deepEqual(sent[0].fields[7], ["Lainnya", "3 domain lagi"]);
+    assert.match(sent[0].id, /^[A-Za-z0-9:._-]{1,80}$/);
 
-    const logs = await prisma.domainReminderLog.findMany({ where: { domainId: { in: [d1.id, d2.id] } } });
-    assert.equal(logs.length, 2);
+    assert.equal((await runDomainReminders(now, { domainIdsFilter: ids, notify })).alertCount, 0);
+    assert.equal(sent.length, 1);
 
-    // 3. Re-running on same cycle sends nothing
-    const repeat = await runDomainReminderDigest(now, { recipientEmail: "ops@example.test", domainIdsFilter: [d1.id, d2.id] });
-    assert.equal(repeat.alertCount, 0);
-    assert.equal(repeat.queued, false);
-
-    // 4. Renewing d1 to a new expiry date opens a new reminder cycle
-    const renewedNow = new Date("2027-12-14T01:00:00.000Z");
-    const renewedExp = new Date("2027-12-16T01:00:00.000Z"); // H-2 on renewed cycle
-    await prisma.domain.update({ where: { id: d1.id }, data: { expiresAt: renewedExp } });
-    const renewedRun = await runDomainReminderDigest(renewedNow, { recipientEmail: "ops@example.test", domainIdsFilter: [d1.id] });
-    assert.equal(renewedRun.alertCount, 1);
-    assert.equal(renewedRun.queued, true);
+    // A renewed domain starts over with its new date.
+    await prisma.domain.update({ where: { id: ids[0] }, data: { expiresAt: inDays(367) } });
+    assert.equal((await runDomainReminders(inDays(365), { domainIdsFilter: [ids[0]], notify })).alertCount, 1);
   } finally {
-    await prisma.emailDelivery.deleteMany({ where: { kind: "DOMAIN_DIGEST", sourceId: { in: ["2026-12-16", "2027-12-14"] } } });
-    await prisma.domain.deleteMany({ where: { name: { in: [d1Name, d2Name] } } });
+    await prisma.domain.deleteMany({ where: { id: { in: ids } } });
   }
 });

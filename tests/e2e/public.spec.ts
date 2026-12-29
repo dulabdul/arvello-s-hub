@@ -22,8 +22,8 @@ test("guest and administrator route access", async ({ page, context }) => {
       expect(denied.status()).toBe(401);
       expect(denied.headers()["content-type"]).toContain("application/json");
     }
-    expect((await request.get("/api/cron/domain-reminders")).status()).toBe(405);
-    expect((await request.post("/api/cron/domain-reminders")).status()).toBe(401);
+    expect((await request.get("/api/cron/reminders")).status()).toBe(405);
+    expect((await request.post("/api/cron/reminders")).status()).toBe(401);
     for (const signedIn of [false, true]) {
       expect((await page.goto("/portfolio"))?.status()).toBe(200);
       await expect(page).toHaveURL("/portfolio");

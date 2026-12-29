@@ -1,27 +1,13 @@
-import crypto from "crypto";
-import { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
+import { formatDate, relativeDay } from "@/lib/dates";
 import { prisma } from "@/lib/db/prisma";
-import { DEFAULT_REGISTRARS, RegistrarItem } from "@/lib/constants/registrars";
-import { generateDomainExpiryDigestHtml } from "@/lib/email/domainExpiryTemplate";
-import { formatWibDate, getWibParts } from "@/lib/services/finance/reportExport";
-
-export type ExpiryBucket = "critical" | "urgent" | "warning" | "upcoming";
+import { getWibParts } from "@/lib/services/finance/reportExport";
+import { MAX_FIELDS, notifyOps, type Notify } from "@/lib/services/notify/ops";
 
 export type DomainExpiryClassification = {
   threshold: 3 | 7 | 14 | 30;
-  bucket: ExpiryBucket;
   diffDays: number;
 };
-
-export interface DomainAlertItem {
-  id: string;
-  name: string;
-  registrar?: string | null;
-  registrarColor?: string | null;
-  expiresAt: string;
-  diffDays: number;
-  threshold: 3 | 7 | 14 | 30;
-}
 
 function wibDayNumber(date: Date): number {
   const { year, month, day } = getWibParts(date);
@@ -35,10 +21,10 @@ export function classifyDomainExpiryWib(
   if (!expiresAt) return null;
   const diffDays = wibDayNumber(expiresAt) - wibDayNumber(now);
   if (diffDays < 0 || diffDays > 30) return null;
-  if (diffDays <= 3) return { threshold: 3, bucket: "critical", diffDays };
-  if (diffDays <= 7) return { threshold: 7, bucket: "urgent", diffDays };
-  if (diffDays <= 14) return { threshold: 14, bucket: "warning", diffDays };
-  return { threshold: 30, bucket: "upcoming", diffDays };
+  if (diffDays <= 3) return { threshold: 3, diffDays };
+  if (diffDays <= 7) return { threshold: 7, diffDays };
+  if (diffDays <= 14) return { threshold: 14, diffDays };
+  return { threshold: 30, diffDays };
 }
 
 export function sortAndPaginateDomains<T extends { name: string; expiresAt?: Date | string | null }>(
@@ -79,165 +65,47 @@ export function sortAndPaginateDomains<T extends { name: string; expiresAt?: Dat
   };
 }
 
-export async function runDomainReminderDigest(
+/** One message for every domain that reached a new threshold. A domain is marked only after the message is accepted. */
+export async function runDomainReminders(
   now = new Date(),
-  options?: {
-    recipientEmail?: string | null;
-    appUrl?: string;
-    domainIdsFilter?: string[];
-  },
+  { notify = notifyOps, domainIdsFilter }: { notify?: Notify; domainIdsFilter?: string[] } = {},
 ) {
-  const recipient = (
-    options?.recipientEmail !== undefined
-      ? options.recipientEmail
-      : process.env.NOTIFICATION_EMAIL || process.env.ADMIN_EMAIL || ""
-  )?.trim();
-
-  if (!recipient) {
-    return {
-      ok: true,
-      queued: false,
-      alertCount: 0,
-      reason: "NO_RECIPIENT" as const,
-      summary: { critical: 0, urgent: 0, warning: 0, upcoming: 0 },
-    };
-  }
-
-  const setting = await prisma.setting.findUnique({ where: { key: "DOMAIN_REGISTRARS" } });
-  const registrars: RegistrarItem[] = setting ? JSON.parse(setting.value) : DEFAULT_REGISTRARS;
-  const getRegistrarColor = (name?: string | null) => {
-    if (!name) return "#64748B";
-    return registrars.find((r) => r.name.toLowerCase() === name.toLowerCase())?.color || "#64748B";
-  };
-
   const domains = await prisma.domain.findMany({
-    where: {
-      expiresAt: { not: null },
-      ...(options?.domainIdsFilter ? { id: { in: options.domainIdsFilter } } : {}),
-    },
+    where: { expiresAt: { not: null }, ...(domainIdsFilter && { id: { in: domainIdsFilter } }) },
+    include: { reminderLogs: { select: { threshold: true, expiresAt: true } } },
+    orderBy: { expiresAt: "asc" },
   });
 
-  // Strict log check: if DomainReminderLog table is unavailable, fail loudly instead of risking duplicates.
-  const existingLogs = await prisma.domainReminderLog.findMany({
-    where: { domainId: { in: domains.map((d) => d.id) } },
-    select: { domainId: true, threshold: true, expiresAt: true },
+  const due = domains.flatMap(({ id, name, registrar, expiresAt, reminderLogs }) => {
+    const threshold = classifyDomainExpiryWib(expiresAt, now)?.threshold;
+    if (!expiresAt || !threshold) return [];
+    const isDone = reminderLogs.some((log) => log.threshold === threshold && log.expiresAt.getTime() === expiresAt.getTime());
+    return isDone ? [] : [{ id, name, registrar, expiresAt, threshold }];
   });
+  if (due.length === 0) return { alertCount: 0, notified: false };
 
-  const existingSet = new Set(
-    existingLogs.map((l) => `${l.domainId}:${l.threshold}:${l.expiresAt.toISOString()}`),
-  );
+  const members = due.map(({ id, threshold, expiresAt }) => `${id}:${threshold}:${expiresAt.toISOString()}`).sort();
+  const listed = due.length > MAX_FIELDS ? due.slice(0, MAX_FIELDS - 1) : due;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "";
+  const { configured, accepted, duplicates } = await notify([{
+    id: `domain:${createHash("sha256").update(members.join("|")).digest("hex").slice(0, 32)}`,
+    kind: "domain_expiry",
+    title: due.length === 1 ? `🌐 Domain ${due[0].name} segera habis` : `🌐 ${due.length} domain segera habis`,
+    fields: [
+      ...listed.map(({ name, registrar, expiresAt }): [string, string] => [
+        name,
+        `${relativeDay(expiresAt, now)}, ${formatDate(expiresAt)}${registrar ? `, ${registrar}` : ""}`,
+      ]),
+      ...(listed.length < due.length ? [["Lainnya", `${due.length - listed.length} domain lagi`] as [string, string]] : []),
+    ],
+    url: `${appUrl}/domains`,
+  }]);
+  if (!configured) return { alertCount: due.length, notified: false };
+  if (accepted + duplicates === 0) throw new Error("OPS Monitor menolak isi pesan domain");
 
-  const candidates: Array<{ alert: DomainAlertItem; bucket: ExpiryBucket; expiresAtDate: Date }> = [];
-  for (const domain of domains) {
-    if (!domain.expiresAt) continue;
-    const classified = classifyDomainExpiryWib(domain.expiresAt, now);
-    if (!classified) continue;
-
-    const identity = `${domain.id}:${classified.threshold}:${domain.expiresAt.toISOString()}`;
-    if (existingSet.has(identity)) continue;
-
-    candidates.push({
-      bucket: classified.bucket,
-      expiresAtDate: domain.expiresAt,
-      alert: {
-        id: domain.id,
-        name: domain.name,
-        registrar: domain.registrar,
-        registrarColor: getRegistrarColor(domain.registrar),
-        expiresAt: domain.expiresAt.toISOString(),
-        diffDays: classified.diffDays,
-        threshold: classified.threshold,
-      },
-    });
-  }
-
-  if (candidates.length === 0) {
-    return {
-      ok: true,
-      queued: false,
-      alertCount: 0,
-      summary: { critical: 0, urgent: 0, warning: 0, upcoming: 0 },
-    };
-  }
-
-  const wibDate = formatWibDate(now);
-  const appUrl = options?.appUrl || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
-  // Atomically reserve digest members and enqueue a single consolidated EmailDelivery.
-  const txResult = await prisma.$transaction(async (tx) => {
-    const grouped: Record<ExpiryBucket, DomainAlertItem[]> = {
-      critical: [],
-      urgent: [],
-      warning: [],
-      upcoming: [],
-    };
-    const reservedKeys: string[] = [];
-
-    for (const c of candidates) {
-      const inserted = await tx.$queryRaw<{ id: string }[]>`
-        INSERT INTO "DomainReminderLog" (id, "domainId", threshold, "expiresAt", "sentAt")
-        VALUES (${crypto.randomUUID()}, ${c.alert.id}, ${c.alert.threshold}, ${c.expiresAtDate}, ${now})
-        ON CONFLICT ("domainId", threshold, "expiresAt") DO NOTHING
-        RETURNING id
-      `;
-      if (inserted.length > 0) {
-        grouped[c.bucket].push(c.alert);
-        reservedKeys.push(`${c.alert.id}:${c.alert.threshold}:${c.alert.expiresAt}`);
-      }
-    }
-
-    if (reservedKeys.length === 0) {
-      return { queued: false, alertCount: 0, grouped };
-    }
-
-    reservedKeys.sort();
-    const digestHash = crypto
-      .createHash("sha256")
-      .update(reservedKeys.join("|"))
-      .digest("hex")
-      .slice(0, 16);
-    const deliveryKey = `domain-digest:${wibDate}:${digestHash}`;
-
-    const allReserved = [
-      ...grouped.critical,
-      ...grouped.urgent,
-      ...grouped.warning,
-      ...grouped.upcoming,
-    ];
-    const minDays = Math.min(...allReserved.map((a) => a.diffDays));
-    const html = generateDomainExpiryDigestHtml(grouped, appUrl);
-
-    await tx.emailDelivery.createMany({
-      data: [
-        {
-          key: deliveryKey,
-          kind: "DOMAIN_DIGEST",
-          sourceId: wibDate,
-          status: "PENDING",
-          nextAttemptAt: new Date(0),
-          payload: {
-            to: recipient,
-            subject: `[DomainOps Alert] ${allReserved.length} Domain Mendekati Jatuh Tempo (H-${minDays})`,
-            html,
-            memberCount: allReserved.length,
-          } as Prisma.InputJsonValue,
-        },
-      ],
-      skipDuplicates: true,
-    });
-
-    return { queued: true, alertCount: allReserved.length, grouped };
+  await prisma.domainReminderLog.createMany({
+    data: due.map(({ id, threshold, expiresAt }) => ({ domainId: id, threshold, expiresAt, sentAt: now })),
+    skipDuplicates: true,
   });
-
-  return {
-    ok: true,
-    queued: txResult.queued,
-    alertCount: txResult.alertCount,
-    summary: {
-      critical: txResult.grouped.critical.length,
-      urgent: txResult.grouped.urgent.length,
-      warning: txResult.grouped.warning.length,
-      upcoming: txResult.grouped.upcoming.length,
-    },
-  };
+  return { alertCount: due.length, notified: true };
 }

@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("local launcher rejects non-local database targets before starting Prisma",()=>{
   const run=(database:string,direct:string)=>spawnSync(process.execPath,["scripts/guard-local.mjs","--migration"],{
-    env:{NODE_ENV:"development",DATABASE_URL:database,DIRECT_URL:direct,GITHUB_ACTIONS:"false"},
+    env:{NODE_ENV:"development",DATABASE_URL:database,DIRECT_URL:direct},
   }).status;
   const local="postgresql://127.0.0.1:55432/fh_test";
   assert.equal(run(local,local),0);

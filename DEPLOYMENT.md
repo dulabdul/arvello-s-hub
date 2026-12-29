@@ -7,42 +7,43 @@
 - **Region:** `vercel.json` menjalankan aplikasi di Seoul (`icn1`) karena database ada di `ap-northeast-2`. Kalau database dipindah, ubah region ini juga.
 - **Data API Supabase:** peran `anon` dan `authenticated` tidak punya akses ke tabel mana pun, dan RLS aktif. Aplikasi masuk sebagai pemilik tabel, jadi tidak terpengaruh. Migrasi yang membuat tabel baru perlu menyertakan `ENABLE ROW LEVEL SECURITY`.
 
-## 2. Pemisahan Variabel Vercel vs GitHub Actions
+## 2. Variabel di Vercel
 
-### Vercel (Runtime Aplikasi)
 - `DATABASE_URL`, `DIRECT_URL`
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NEXTAUTH_SECRET` (`openssl rand -hex 32`)
 - `ENCRYPTION_KEY` (pertahankan kunci lama untuk ciphertext eksisting; instalasi baru gunakan `openssl rand -hex 32`)
-- `CRON_SECRET` (`openssl rand -hex 32`)
-- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NOTIFICATION_EMAIL`
-- `NEXT_PUBLIC_APP_URL` (URL publik aplikasi untuk tautan di email & PDF)
+- `CRON_SECRET` (`openssl rand -hex 32`), sama dengan yang dipakai jadwal Supabase
+- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+- `OPS_NOTIFY_URL`, `OPS_NOTIFY_APIKEY`, `OPS_NOTIFY_TOKEN` untuk pengingat Telegram
+- `NEXT_PUBLIC_APP_URL` (URL publik aplikasi untuk tautan di email, PDF, dan Telegram)
 - `TRUSTED_IP_HEADER` (opsional, hanya jika reverse proxy menimpa header IP klien tunggal)
-- `EMAIL_WORKER_PAUSED` (`"true"` untuk menjeda worker email tanpa menghapus antrean)
+- `EMAIL_WORKER_PAUSED` (`"true"` untuk menjeda pengiriman email tanpa menghapus antrean)
 
-### GitHub Actions (Secrets)
-- `APP_URL` — URL target untuk cron workflow (`deliveries.yml`, `invoice-reminders.yml`, `domain-expiry-cron.yml`)
-- `CRON_SECRET` — harus identik dengan `CRON_SECRET` di Vercel
-- `DATABASE_URL` & `DIRECT_URL` target pada job `.github/workflows/release.yml`
+## 3. Urutan rilis
 
-## 3. Urutan Build & Migrasi Rilis
+Proyek ini tidak memakai GitHub Actions. Setiap push ke `main` langsung dirilis Vercel ke Production, jadi urutannya:
 
-Build aplikasi **tidak** lagi menjalankan migrasi database:
-- `npm run build` → `prisma generate && next build`
-- `npm run migrate:deploy` → `prisma migrate deploy`
+1. Jalankan `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:integration`, `npm run build`, dan `npm run test:e2e` terhadap database lokal.
+2. Kalau ada migrasi baru, terapkan ke production sebelum push. `npm run migrate:deploy` sengaja menolak database non-lokal, jadi migrasi production dijalankan dengan `npx prisma migrate deploy` setelah pemilik mengizinkannya.
+3. Periksa `npx prisma migrate status`, lalu push ke `main`. Kalau migrasi gagal, jangan push; versi lama tetap berjalan.
 
-Urutan rilis yang wajib diikuti:
-1. PR ke `develop` / `main` harus hijau pada `.github/workflows/ci.yml`.
-2. Nonaktifkan auto-deploy Vercel yang mendahului migrasi, atau gunakan job tunggal `.github/workflows/release.yml` untuk menjalankan `prisma migrate deploy` terlebih dahulu sebelum promosi aplikasi.
-3. Jika migrasi gagal, hentikan promosi — versi aplikasi sebelumnya tetap melayani trafik.
+## 4. Jadwal dan pengingat
 
-## 4. Menonaktifkan Job & Pembatalan Darurat
+`pg_cron` di Supabase memanggil aplikasi. Pasang atau perbarui jadwalnya dengan `node scripts/supabase-schedule.mjs --apply`, dan lihat hasil terakhirnya tanpa `--apply`.
 
-- **Jeda pengiriman email tanpa menghapus antrean:** set `EMAIL_WORKER_PAUSED=true` pada environment Vercel atau tabel `Setting`, lalu nonaktifkan jadwal workflow di GitHub Actions.
-- **Menonaktifkan cron tertentu:** buka tab **Actions** GitHub → pilih workflow (`deliveries.yml`, `invoice-reminders.yml`, atau `domain-expiry-cron.yml`) → **Disable workflow**.
-- **Rollback aplikasi:** kembalikan deployment Vercel ke artefak kompatibel terakhir; utamakan migrasi korektif yang mempertahankan data daripada reset database. Lihat detail lengkap di [documents/Release-Runbook.md](documents/Release-Runbook.md) dan [documents/Recovery.md](documents/Recovery.md).
+| Jadwal | Waktu | Tugas |
+|---|---|---|
+| `arvello-reminders` | tiap jam, 08.05 sampai 21.05 WIB | draf tagihan rutin, status lewat tempo, pengingat invoice dan domain ke Telegram |
+| `arvello-deliveries` | tiap 5 menit, hanya kalau ada antrean | mencoba lagi email yang gagal |
+| `arvello-cron-log` | sekali sehari | menghapus log jadwal yang lebih dari 7 hari |
 
-## Persetujuan migrasi
+Pesan Telegram lewat OPS Monitor (`cf_dashboard-26`, `docs/ops-monitor.md`) dengan pelapor `arvello-hub`, ke topik "Arvello Hub". Setiap pesan punya id tetap, jadi panggilan berulang tidak membuat pesan dobel.
 
-Jalankan workflow manual dari `main` dengan `artifact_sha` yang sama dengan SHA commit yang ditinjau. Tetapkan variabel repositori `ALLOW_PRODUCTION_MIGRATION=true` hanya selama jendela rilis yang disetujui. Konfigurasikan peninjau untuk environment `production`.
+Setelah `CRON_SECRET` atau alamat aplikasi berubah, jalankan lagi perintah `--apply`.
 
-Simpan sidik skema sebelum migrasi yang sudah ditinjau sebagai `REVIEWED_SCHEMA_SHA256` dari `npx tsx scripts/schema-fingerprint.ts` pada target yang diizinkan. Jika hasil pemeriksaan berbeda, hentikan rilis dan tinjau perubahan skema. Promosi aplikasi dilakukan manual setelah job sukses. Job yang dilewati tidak memberi izin promosi.
+## 5. Keadaan darurat
+
+- **Menjeda email:** set `EMAIL_WORKER_PAUSED=true` di Vercel atau di tabel `Setting`.
+- **Menghentikan satu jadwal:** jalankan `SELECT cron.unschedule('arvello-reminders');` di SQL Editor Supabase.
+- **Menghentikan pesan Telegram:** kosongkan `OPS_NOTIFY_TOKEN` di Vercel, lalu deploy ulang.
+- **Rollback aplikasi:** kembalikan deployment Vercel ke versi kompatibel terakhir. Utamakan migrasi korektif yang mempertahankan data daripada reset database. Lihat [documents/Release-Runbook.md](documents/Release-Runbook.md) dan [documents/Recovery.md](documents/Recovery.md).

@@ -23,10 +23,10 @@ Tanggal pembaruan: 16 Desember 2026 WIB
 - Data yang wajib diredaksi otomatis (termasuk di exception & output workflow): `Authorization`/`Bearer`, cookie sesi (`fh_session`), URL bertoken (`/proposal/[token]`), email/telepon kontak, nominal uang, serta isi dokumen/payload email.
 
 ## 3. Alarm Operasional & Ambang Batas (Usulan)
-Hubungkan log aplikasi & GitHub Actions ke saluran peringatan pemilik sebelum promosi:
+Hubungkan log aplikasi dan jadwal Supabase ke saluran peringatan pemilik sebelum promosi:
 - **HTTP 5xx berulang:** > 5 event dalam 5 menit → periksa log `requestId` dan status database.
-- **Migrasi gagal:** 1 kegagalan job `.github/workflows/release.yml` → hentikan promosi, versi lama tetap melayani trafik.
+- **Migrasi gagal:** `prisma migrate deploy` gagal → jangan push ke `main`, versi lama tetap melayani trafik.
 - **Selisih pembukuan:** temuan pada `scripts/reconcile-invoices.ts` → hentikan penulisan terkait, simpan snapshot sebelum koreksi.
 - **Antrean email tertahan / `UNCERTAIN`:** status `UNCERTAIN` atau `PENDING` > 30 menit → set `EMAIL_WORKER_PAUSED=true`, rekonsiliasi ID pesan di Resend sebelum retry manual.
-- **Cron harian tanpa sukses > 26 jam:** periksa workflow `domain-expiry-cron.yml`, `invoice-reminders.yml`, dan `deliveries.yml`.
+- **Cron harian tanpa sukses > 26 jam:** jalankan `node scripts/supabase-schedule.mjs`.
 - **Backup harian terlewat:** periksa status backup Supabase / lokasi cadangan terenkripsi.

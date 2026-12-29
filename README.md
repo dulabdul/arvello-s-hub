@@ -8,7 +8,7 @@ Platform web personal (single-user) untuk mengelola operasional freelancer devel
 - **Database:** PostgreSQL / Supabase + Prisma 6
 - **Auth & Security:** `jose` (sesi cookie 7 hari, fail-closed), Zod, AES-256-GCM, rate limit PostgreSQL atomik
 - **Dokumen & Email:** jsPDF (invoice, laporan, proposal), Resend + antrean persisten `EmailDelivery`
-- **Pengujian & CI:** `node:test` + `tsx`, Playwright (Chromium), GitHub Actions
+- **Pengujian & CI:** `node:test` + `tsx`, Playwright (Chromium), dijalankan dari komputer lokal
 
 ## Instalasi & Pengembangan Lokal
 
@@ -44,9 +44,10 @@ npx playwright test -c tests/performance/playwright.config.ts
 
 ## Alur Tagihan
 
+- **Pengingat:** invoice yang mendekati atau lewat jatuh tempo, dan domain yang segera habis, dikirim ke grup Telegram pemilik. Tautannya membuka WhatsApp klien dengan pesan siap kirim. Lihat [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Termin:** isi nilai pada tugas proyek. Setelah tugas selesai, tombol tagih membuat draf invoice.
 - **Kontrak per jam:** catat jam di halaman proyek, lalu jadikan jam yang belum ditagih sebagai draf invoice.
-- **Tagihan rutin dan perpanjangan domain:** workflow `invoice-reminders.yml` membuat draf invoice pada tanggalnya. Draf tidak pernah terkirim sendiri.
+- **Tagihan rutin dan perpanjangan domain:** jadwal Supabase membuat draf invoice pada tanggalnya. Draf tidak pernah terkirim sendiri.
 - **Proposal dan pengingat WhatsApp:** aplikasi membuka chat dengan pesan terisi. Anda yang menekan kirim.
 - **Data usaha di PDF:** ubah di Pengaturan, bagian Identitas usaha.
 

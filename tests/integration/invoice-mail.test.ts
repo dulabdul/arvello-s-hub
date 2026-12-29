@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../lib/db/prisma";
-import { EmailProvider } from "../../lib/services/email/delivery";
+import type { EmailProvider, EmailSendResult } from "../../lib/services/email/delivery";
 import {
   queueInvoiceEmail,
-  scheduleInvoiceReminders,
+  sendInvoiceEmail,
   processInvoiceMailDeliveries,
 } from "../../lib/services/invoice/mail";
 import { assertTestDatabase, removeClients } from "../helpers/database";
 
-test("invoice email sending and reminders handle validation, double-click, provider failure, paid guard, dueDate change, and cron repeat", async () => {
+test("invoice email handles validation, double-click, provider failure, paid guard, and sending again", async () => {
   assertTestDatabase();
   const tag = crypto.randomUUID();
   // Fixed WIB 2026-12-16 08:00:00 WIB === 2026-12-16T01:00:00.000Z
@@ -107,78 +107,36 @@ test("invoice email sending and reminders handle validation, double-click, provi
     await processInvoiceMailDeliveries(nowWib, { provider: okProvider });
     assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invPaid.id } })).status, "PAID");
 
-    // 6. Reminders H-3, H0, H+3 + overdue transition + repeat cron idempotency
-    const invH3 = await prisma.invoice.create({
+    // 6. An invoice already sent is refused, unless asked to send again
+    await assert.rejects(sendInvoiceEmail(invDraft.id, { provider: okProvider }), { status: 409 });
+    assert.equal((await sendInvoiceEmail(invDraft.id, { provider: okProvider, resend: true })).status, "SENT");
+
+    // 7. Sending now touches only its own message, and pressing again after a refusal retries it
+    const create = (number: string) => prisma.invoice.create({
       data: {
-        clientId: client.id,
-        projectId: project.id,
-        number: `INV-H3-${tag.slice(0, 6)}`,
-        items: [{ description: "H3", quantity: 1, rate: 100000, amount: 100000 }],
-        subtotal: 100000,
-        total: 100000,
-        currency: "IDR",
-        status: "UNPAID",
-        dueDate: new Date("2026-12-19T01:00:00.000Z"), // +3 days WIB
+        clientId: client.id, projectId: project.id, number: `${number}-${tag.slice(0, 6)}`,
+        items: [{ description: "Work", quantity: 1, rate: 100000, amount: 100000 }],
+        subtotal: 100000, total: 100000, currency: "IDR", status: "UNPAID", dueDate: nowWib,
       },
     });
-    const invH0 = await prisma.invoice.create({
-      data: {
-        clientId: client.id,
-        projectId: project.id,
-        number: `INV-H0-${tag.slice(0, 6)}`,
-        items: [{ description: "H0", quantity: 1, rate: 100000, amount: 100000 }],
-        subtotal: 100000,
-        total: 100000,
-        currency: "IDR",
-        status: "SENT",
-        dueDate: new Date("2026-12-16T01:00:00.000Z"), // 0 days WIB
+    const [waiting, direct] = [await create("INV-WAIT"), await create("INV-NOW")];
+    createdInvoiceIds.push(waiting.id, direct.id);
+    await queueInvoiceEmail(waiting.id);
+    const recipients: unknown[] = [];
+    const reply = (result: EmailSendResult): EmailProvider => ({
+      async send(message) {
+        recipients.push((message.payload as { to: string }).to);
+        return result;
       },
     });
-    const invPlus3 = await prisma.invoice.create({
-      data: {
-        clientId: client.id,
-        projectId: project.id,
-        number: `INV-P3-${tag.slice(0, 6)}`,
-        items: [{ description: "P3", quantity: 1, rate: 100000, amount: 100000 }],
-        subtotal: 100000,
-        total: 100000,
-        currency: "IDR",
-        status: "UNPAID",
-        dueDate: new Date("2026-12-13T01:00:00.000Z"), // -3 days WIB -> overdue + H+3
-      },
-    });
-    createdInvoiceIds.push(invH3.id, invH0.id, invPlus3.id);
-
-    await scheduleInvoiceReminders(nowWib);
-    await scheduleInvoiceReminders(nowWib); // repeat cron must not duplicate
-
-    assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invPlus3.id } })).status, "OVERDUE");
-    assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invPaid.id } })).status, "PAID");
-
-    assert.equal(await prisma.emailDelivery.count({ where: { sourceId: invH3.id, kind: "INVOICE_REMINDER" } }), 1);
-    assert.equal(await prisma.emailDelivery.count({ where: { sourceId: invH0.id, kind: "INVOICE_REMINDER" } }), 1);
-    assert.equal(await prisma.emailDelivery.count({ where: { sourceId: invPlus3.id, kind: "INVOICE_REMINDER" } }), 1);
-
-    // 7. Invoice paid right before worker runs -> reminder skipped!
-    await prisma.invoice.update({ where: { id: invH3.id }, data: { status: "PAID", paidAt: nowWib } });
-
-    // 8. Invoice dueDate changed right before worker runs -> stale reminder skipped!
-    await prisma.invoice.update({
-      where: { id: invH0.id },
-      data: { dueDate: new Date("2026-12-25T01:00:00.000Z") },
-    });
-
-    const deliveredIds: string[] = [];
-    const trackingProvider: EmailProvider = {
-      async send(msg) {
-        deliveredIds.push(msg.sourceId);
-        return { outcome: "sent", providerId: `prov-${msg.sourceId}` };
-      },
-    };
-    await processInvoiceMailDeliveries(nowWib, { provider: trackingProvider });
-    assert.ok(!deliveredIds.includes(invH3.id));
-    assert.ok(!deliveredIds.includes(invH0.id));
-    assert.ok(deliveredIds.includes(invPlus3.id));
+    const refused = await sendInvoiceEmail(direct.id, { recipientEmail: "salah@example.test", provider: reply({ outcome: "permanent_failure", code: "HTTP_422" }) });
+    assert.equal(refused.status, "FAILED");
+    const busy = await sendInvoiceEmail(direct.id, { recipientEmail: "benar@example.test", provider: reply({ outcome: "retry", code: "HTTP_503" }) });
+    assert.equal(busy.status, "PENDING");
+    const sent = await sendInvoiceEmail(direct.id, { recipientEmail: "benar@example.test", provider: reply({ outcome: "sent", providerId: "p" }) });
+    assert.equal(sent.status, "SENT");
+    assert.deepEqual(recipients, ["salah@example.test", "benar@example.test", "benar@example.test"]);
+    assert.equal((await prisma.emailDelivery.findFirstOrThrow({ where: { sourceId: waiting.id } })).status, "PENDING");
   } finally {
     await prisma.emailDelivery.deleteMany({ where: { sourceId: { in: createdInvoiceIds } } });
     await removeClients([client.id, clientNoEmail.id]);

@@ -1,11 +1,6 @@
 import { existsSync } from "node:fs";
 import nextEnv from "@next/env";
 
-if (process.argv.includes("--migration") && process.env.GITHUB_ACTIONS === "true" &&
-    process.env.GITHUB_REF === "refs/heads/main" && process.env.REVIEWED_SCHEMA_SHA256?.match(/^[a-f0-9]{64}$/)) {
-  process.exit(0);
-}
-
 if (process.argv.includes("--migration")) {
   if (existsSync(".env")) process.loadEnvFile(".env");
 } else {

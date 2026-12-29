@@ -24,16 +24,18 @@ const STATUS_LABEL: Record<string, string> = {
   CLAIMED: "sedang dikirim",
   SENT: "terkirim",
   FAILED: "gagal terkirim",
+  UNCERTAIN: "belum pasti terkirim",
+  CANCELLED: "dibatalkan",
 };
 
 export function SendInvoiceEmailModal({
   invoice,
   onClose,
-  onQueued,
+  onSent,
 }: {
   invoice: InvoiceData;
   onClose: () => void;
-  onQueued: () => void;
+  onSent: () => void;
 }) {
   const url = `/api/invoices/${invoice.id}/send`;
   const [recipientEmail, setRecipientEmail] = useState(invoice.clientEmail ?? "");
@@ -58,9 +60,10 @@ export function SendInvoiceEmailModal({
     setSending(true);
     setError("");
     try {
-      await sendJson(url, "POST", { recipientEmail, resend });
-      toast.success(`${invoice.number} akan dikirim ke ${recipientEmail}.`);
-      onQueued();
+      const { status } = await sendJson<{ status: string }>(url, "POST", { recipientEmail, resend });
+      if (status === "SENT") toast.success(`${invoice.number} terkirim ke ${recipientEmail}.`);
+      else toast.warning(`Layanan email sedang sibuk. ${invoice.number} dicoba lagi otomatis dalam beberapa menit.`);
+      onSent();
       onClose();
     } catch (cause) {
       setError(errorText(cause, "Email belum dikirim. Periksa koneksi, lalu coba lagi."));

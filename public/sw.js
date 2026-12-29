@@ -76,7 +76,7 @@ self.addEventListener("push", (event) => {
   if (!event.data) return;
   try {
     const data = event.data.json();
-    const title = data.title || "Freelancer Hub";
+    const title = data.title || "Arvello Hub";
     const options = {
       body: data.body || "Pemberitahuan baru dari dashboard.",
       icon: "/icons/icon-192x192.png",

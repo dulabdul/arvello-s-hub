@@ -354,7 +354,7 @@ function InvoicesContent() {
           onSaved={refresh}
         />
       )}
-      {toEmail && <SendInvoiceEmailModal invoice={toEmail} onClose={() => setToEmail(null)} onQueued={refresh} />}
+      {toEmail && <SendInvoiceEmailModal invoice={toEmail} onClose={() => setToEmail(null)} onSent={refresh} />}
       <ConfirmModal
         isOpen={toDelete !== null}
         onClose={() => setToDelete(null)}

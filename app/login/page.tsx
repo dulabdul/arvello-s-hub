@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { loginTarget } from "@/lib/client/loginTarget";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -31,8 +30,7 @@ export default function LoginPage() {
         throw new Error(data.error || "Login gagal");
       }
 
-      router.push("/");
-      router.refresh();
+      window.location.replace(loginTarget(window.location.search, window.location.origin));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login gagal. Coba lagi.");
     } finally {

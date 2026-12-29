@@ -10,7 +10,7 @@ const assets = new Set([
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (assets.has(path) || /^\/(icons|splash)\/[^/]+\.(png|ico|svg)$/.test(path) ||
-      ["/api/cron/domain-reminders", "/api/cron/deliveries", "/api/cron/invoice-reminders"].includes(path)) {
+      ["/api/cron/deliveries", "/api/cron/reminders"].includes(path)) {
     return NextResponse.next();
   }
 
@@ -32,7 +32,9 @@ export async function proxy(request: NextRequest) {
   }
   if (session) return NextResponse.next();
   if (path.startsWith("/api/")) return unauthorized();
-  return NextResponse.redirect(new URL("/login", request.url));
+  const loginUrl = new URL("/login", request.url);
+  if (path !== "/") loginUrl.searchParams.set("next", path);
+  return NextResponse.redirect(loginUrl);
 }
 
 export const config = { matcher: "/((?!_next/static/|_next/image$).*)" };

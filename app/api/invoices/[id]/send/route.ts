@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
-import { InvoiceMailError, queueInvoiceEmail } from "@/lib/services/invoice/mail";
+import { InvoiceMailError, sendInvoiceEmail } from "@/lib/services/invoice/mail";
 
 export async function GET(
   req: Request,
@@ -40,16 +40,26 @@ export async function POST(
       recipientEmail?: string;
       resend?: boolean;
     };
-    const result = await queueInvoiceEmail(id, {
+    const { status, errorCode } = await sendInvoiceEmail(id, {
       recipientEmail: body.recipientEmail,
       resend: Boolean(body.resend),
     });
-    return NextResponse.json(result, { status: 202 });
+    if (status === "FAILED") {
+      const isUnset = errorCode === "EMAIL_CONFIG_MISSING";
+      return NextResponse.json(
+        { error: isUnset ? "Layanan email belum dipasang. Kirim invoice lewat WhatsApp dulu." : "Layanan email menolak pesan ini. Periksa alamatnya, lalu coba lagi." },
+        { status: 502 },
+      );
+    }
+    if (status === "UNCERTAIN") {
+      return NextResponse.json({ error: "Email mungkin sudah terkirim, tetapi belum pasti. Tanyakan ke klien sebelum mengirim ulang." }, { status: 502 });
+    }
+    return NextResponse.json({ status }, { status: status === "SENT" ? 200 : 202 });
   } catch (error) {
     if (error instanceof InvoiceMailError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error("Failed to queue invoice email:", error instanceof Error ? error.name : "UnknownError");
-    return NextResponse.json({ error: "Gagal mengantrekan pengiriman invoice." }, { status: 500 });
+    console.error("Failed to send invoice email:", error instanceof Error ? error.name : "UnknownError");
+    return NextResponse.json({ error: "Email belum dikirim. Coba lagi." }, { status: 500 });
   }
 }

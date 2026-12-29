@@ -6,7 +6,7 @@ import { decrypt } from "@/lib/auth";
 import * as crypto from "@/lib/services/crypto";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
-import { POST as cron } from "@/app/api/cron/domain-reminders/route";
+import { POST as cron } from "@/app/api/cron/reminders/route";
 import { GET as clients } from "@/app/api/clients/route";
 import { prisma } from "@/lib/db/prisma";
 import { rateLimit } from "@/lib/services/rateLimit";
@@ -50,7 +50,7 @@ test("auth fails closed, issues seven-day sessions and clears the same cookie", 
 });
 
 test("cron requires configured bearer authorization and ignores URL secrets", async () => {
-  const url = "https://example.test/api/cron/domain-reminders?secret=test";
+  const url = "https://example.test/api/cron/reminders?secret=test";
   for (const value of ["", "test"]) {
     process.env.CRON_SECRET = value;
     assert.equal((await cron(new Request(url, { method: "POST" }))).status, 401);
