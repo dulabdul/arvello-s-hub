@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { prisma } from "../../lib/db/prisma";
 import { encrypt, sessionCookie } from "../../lib/auth";
+import { wibDate } from "../../lib/dates";
 import { assertTestDatabase, removeClients } from "../helpers/database";
 
 test.beforeEach(async ({ baseURL, context }) => {
@@ -117,4 +118,28 @@ test("settings save the business profile used on PDFs", async ({ page }) => {
     await prisma.setting.deleteMany({ where: { key } });
     if (previous) await prisma.setting.create({ data: { key, value: previous.value } });
   }
+});
+
+test("finance opens last month and a chosen range, and refuses a reversed one", async ({ page }) => {
+  const now = wibDate();
+  const [year, month] = now.split("-").map(Number);
+  const lastMonth = new Date(Date.UTC(year, month - 2, 1)).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
+
+  await page.goto("/finance");
+  await page.getByLabel("Periode").selectOption("last_month");
+  await expect(page.getByRole("heading", { name: `Bersih, ${lastMonth}` })).toBeVisible();
+  await expect(page.getByText(/^(Naik|Turun|Sama dengan) /)).toBeVisible();
+
+  await page.getByLabel("Periode").selectOption("custom");
+  await page.getByLabel("Dari tanggal").fill("2026-11-20");
+  await page.getByLabel("Sampai tanggal").fill("2026-11-11");
+  await page.getByRole("button", { name: "Tampilkan periode" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Tanggal akhir" })).toBeVisible();
+  await page.getByLabel("Sampai tanggal").fill("2026-11-25");
+  await page.getByRole("button", { name: "Tampilkan periode" }).click();
+  await expect(page.getByRole("heading", { name: "Bersih, 20 sampai 25 Nov 2026" })).toBeVisible();
+
+  await page.getByLabel("Mata uang").selectOption("USD");
+  await expect(page).toHaveURL(/currency=USD.*from=2026-11-20.*to=2026-11-25/);
+  await expect(page.getByLabel("Dari tanggal")).toHaveValue("2026-11-20");
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../lib/db/prisma";
 import { recordPayment, voidPayment } from "../../lib/services/invoice/payment";
-import { getPeriodReport, getWibMonthRange } from "../../lib/services/finance/reports";
+import { getNetProfit, getPeriodReport, getWibMonthRange } from "../../lib/services/finance/reports";
 import { assertTestDatabase } from "../helpers/database";
 
 test("period report respects WIB boundaries, separates IDR/USD, and reflects cancellations", async () => {
@@ -73,6 +73,12 @@ test("period report respects WIB boundaries, separates IDR/USD, and reflects can
     assert.equal(decIdr.totalExpense, 25000);
     assert.equal(decIdr.netProfit, 100000);
 
+    assert.equal(await getNetProfit(decRange.start, decRange.endExclusive, "IDR"), decIdr.netProfit);
+    assert.ok(decIdr.monthlyData.length >= 6 && decIdr.monthlyData.length <= 12);
+    assert.deepEqual(decIdr.monthlyData.filter((month) => month.inPeriod).map(({ month, income, expense }) => ({ month, income, expense })), [
+      { month: "2026-12", income: 125000, expense: 25000 },
+    ]);
+
     const decUsd = await getPeriodReport(decRange.start, decRange.endExclusive, "USD");
     assert.equal(decUsd.transactions.length, 1);
     assert.equal(decUsd.totalIncome, 10);
@@ -129,6 +135,7 @@ test("period report respects WIB boundaries, separates IDR/USD, and reflects can
     const janAfterVoid = await getPeriodReport(jan2027Range.start, jan2027Range.endExclusive, "IDR");
     assert.equal(janAfterVoid.totalIncome, janReportBefore.totalIncome);
     assert.ok(janAfterVoid.pendingReceivables >= 1_500_000);
+    assert.equal(await getNetProfit(jan2027Range.start, jan2027Range.endExclusive, "IDR"), janAfterVoid.netProfit);
   } finally {
     await prisma.transaction.deleteMany({ where: { id: { in: txIds } } });
     await prisma.transaction.deleteMany({ where: { invoice: { clientId: client.id } } });

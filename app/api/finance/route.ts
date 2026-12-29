@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
-import { getFinancialSummary, getPeriodReport, getWibMonthRange, getWibParts, getWibYearRange } from "@/lib/services/finance/reports";
+import { resolvePeriod } from "@/lib/services/finance/period";
+import { getPeriodReport } from "@/lib/services/finance/reports";
 
 export async function GET(request: Request) {
   const denied = await requireSession(request);
@@ -8,28 +9,12 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const includeTransactions = searchParams.get("includeTransactions") === "true";
   const currency = (searchParams.get("currency") || "IDR").toUpperCase();
-  const period = searchParams.get("period") || "all";
+  const { period, from, to } = Object.fromEntries(searchParams);
 
   try {
-    const nowWib = getWibParts(new Date());
-    let report;
-    if (period === "this_month") {
-      const range = getWibMonthRange(nowWib.year, nowWib.month);
-      report = await getPeriodReport(range.start, range.endExclusive, currency);
-    } else if (period === "this_year") {
-      const range = getWibYearRange(nowWib.year);
-      report = await getPeriodReport(range.start, range.endExclusive, currency);
-    } else {
-      report = await getFinancialSummary(undefined, undefined, currency);
-    }
-
-    const { transactions, ...summary } = report;
-    const data: Record<string, unknown> = { summary };
-    if (includeTransactions) {
-      data.transactions = transactions;
-    }
-
-    return NextResponse.json(data);
+    const { start, endExclusive } = resolvePeriod({ period, from, to });
+    const { transactions, ...summary } = await getPeriodReport(start, endExclusive, currency);
+    return NextResponse.json({ summary, ...(includeTransactions && { transactions }) });
   } catch (error) {
     console.error("Failed to fetch finance summary:", error);
     return NextResponse.json({ error: "Gagal mengambil data keuangan" }, { status: 500 });

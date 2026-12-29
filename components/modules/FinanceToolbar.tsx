@@ -1,24 +1,55 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Sheet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
-import { Select } from "@/components/ui/Input";
+import { Input, Select } from "@/components/ui/Input";
 import { downloadReportPdf } from "@/lib/client/pdf";
 import { wibDate } from "@/lib/dates";
+import { PERIOD_OPTIONS, isDateRange, type PeriodKey } from "@/lib/services/finance/period";
 import { buildReportCsv } from "@/lib/services/finance/reportExport";
 import type { ReportPdfInput } from "@/lib/services/finance/reportPdf";
 
-export function FinanceToolbar({ period, report }: { period: string; report: ReportPdfInput }) {
+interface FinanceToolbarProps {
+  period: { key: PeriodKey; from: string; to: string };
+  report: ReportPdfInput;
+}
+
+export function FinanceToolbar({ period, report }: FinanceToolbarProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [exporting, setExporting] = useState(false);
+  const [choosingDates, setChoosingDates] = useState(period.key === "custom");
+  const [from, setFrom] = useState(period.from || `${wibDate().slice(0, 8)}01`);
+  const [to, setTo] = useState(period.to || wibDate());
+  const [dateError, setDateError] = useState("");
 
-  const navigate = (next: { period?: string; currency?: string }) => {
-    const query = new URLSearchParams({ period, currency: report.currency, ...next });
+  const navigate = (next: Record<string, string>) => {
+    const current: Record<string, string> = period.key === "custom" ? { ...period, period: period.key } : { period: period.key };
+    const { period: key, from: start, to: end } = { ...current, ...next };
+    const query = new URLSearchParams({ period: key, currency: next.currency ?? report.currency });
+    if (key === "custom") {
+      query.set("from", start);
+      query.set("to", end);
+    }
     startTransition(() => router.push(`/finance?${query}`));
+  };
+
+  const choosePeriod = (key: string) => {
+    setChoosingDates(key === "custom");
+    if (key !== "custom") navigate({ period: key });
+  };
+
+  const applyDates = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!isDateRange(from, to)) {
+      setDateError(from && to && from > to ? "Tanggal akhir harus sama dengan atau setelah tanggal awal." : "Isi kedua tanggal dengan benar.");
+      return;
+    }
+    setDateError("");
+    navigate({ period: "custom", from, to });
   };
 
   const exportPdf = async () => {
@@ -46,29 +77,25 @@ export function FinanceToolbar({ period, report }: { period: string; report: Rep
       <Select
         label="Periode"
         controlSize="sm"
-        wrapperClassName="min-w-0 flex-1 basis-36 @2xl:max-w-44"
-        value={period}
+        wrapperClassName="min-w-0 flex-[1.4] @2xl:max-w-44"
+        value={choosingDates ? "custom" : period.key}
         disabled={pending}
-        onChange={(e) => navigate({ period: e.target.value })}
-        options={[
-          { value: "all", label: "Semua waktu" },
-          { value: "this_month", label: "Bulan ini" },
-          { value: "this_year", label: "Tahun ini" },
-        ]}
+        onChange={(e) => choosePeriod(e.target.value)}
+        options={[...PERIOD_OPTIONS]}
       />
       <Select
         label="Mata uang"
         controlSize="sm"
-        wrapperClassName="min-w-0 flex-1 basis-36 @2xl:max-w-44"
+        wrapperClassName="min-w-0 flex-1 @2xl:max-w-44"
         value={report.currency}
         disabled={pending}
         onChange={(e) => navigate({ currency: e.target.value })}
         options={[
-          { value: "IDR", label: "Rupiah (IDR)" },
-          { value: "USD", label: "Dolar AS (USD)" },
+          { value: "IDR", label: "Rupiah" },
+          { value: "USD", label: "Dolar AS" },
         ]}
       />
-      <div className="flex w-full gap-2 @2xl:ml-auto @2xl:w-auto">
+      <div className="order-last flex w-full gap-2 @2xl:order-none @2xl:ml-auto @2xl:w-auto">
         <Button size="sm" variant="outline" className="flex-1" icon={<Sheet className="h-4 w-4" />} onClick={exportCsv}>
           Unduh CSV
         </Button>
@@ -76,6 +103,19 @@ export function FinanceToolbar({ period, report }: { period: string; report: Rep
           Unduh laporan PDF
         </Button>
       </div>
+      {choosingDates && (
+        <form onSubmit={applyDates} noValidate className="grid w-full grid-cols-2 items-start gap-3 @2xl:flex">
+          <div className="min-w-0 @2xl:w-44">
+            <Input label="Dari tanggal" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </div>
+          <div className="min-w-0 @2xl:w-44">
+            <Input label="Sampai tanggal" type="date" value={to} error={dateError} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <Button type="submit" variant="outline" loading={pending} className="col-span-2 @2xl:mt-[1.625rem]">
+            Tampilkan periode
+          </Button>
+        </form>
+      )}
     </div>
   );
 }
