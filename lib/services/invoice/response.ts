@@ -8,7 +8,7 @@ import { EnrichedInvoiceBalance } from "./balanceQuery";
 export function invoiceResponse(
   i: Prisma.InvoiceGetPayload<{
     include: {
-      client: { select: { name: true; company: true; email: true } };
+      client: { select: { name: true; company: true; email: true; phone: true } };
       project: { select: { name: true } };
     };
   }>,
@@ -21,6 +21,7 @@ export function invoiceResponse(
     clientName: i.client.name,
     clientCompany: i.client.company,
     clientEmail: i.client.email,
+    clientPhone: i.client.phone,
     projectName: i.project.name,
     dueDate: i.dueDate.toISOString().split("T")[0],
     paidAt: i.paidAt?.toISOString().split("T")[0] ?? null,

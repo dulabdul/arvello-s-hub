@@ -4,6 +4,8 @@ import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "sonner";
 import { PwaProvider } from "@/components/providers/PwaProvider";
 import { SplashScreen } from "@/components/ui/SplashScreen";
+import { BRAND } from "@/lib/brand";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const inter = Inter({
@@ -19,8 +21,11 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Freelancer Hub — Personal Command Center",
-  description: "Platform web personal untuk mengelola klien, proyek, invoice, keuangan, dan domain.",
+  title: {
+    default: BRAND.name,
+    template: `%s | ${BRAND.name}`,
+  },
+  description: BRAND.appDescription,
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -35,7 +40,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Freelancer Hub",
+    title: BRAND.name,
     startupImage: [
       {
         url: "/splash/apple-splash-1179x2556.png",
@@ -62,8 +67,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
@@ -77,11 +80,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className={`${inter.variable} ${playfair.variable} h-full`}>
+    <html lang="id" suppressHydrationWarning className={`${inter.variable} ${playfair.variable} h-full`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans antialiased bg-brand-bg text-brand-text">
         <SplashScreen />
         <NextTopLoader
-          color="#0047AB"
+          color="var(--color-primary)"
           initialPosition={0.08}
           crawlSpeed={200}
           height={3}
@@ -89,12 +95,13 @@ export default function RootLayout({
           showSpinner={false}
           easing="ease"
           speed={200}
-          shadow="0 0 10px #0047AB,0 0 5px #0047AB"
+          shadow={false}
         />
         <PwaProvider>
           {children}
         </PwaProvider>
         <Toaster
+          containerAriaLabel="Notifikasi"
           position="top-center"
           richColors
           closeButton

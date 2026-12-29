@@ -10,6 +10,7 @@ const ROUTES = [
   "/finance",
   "/proposals",
   "/domains",
+  "/recurring",
   "/settings",
   "/portfolio",
 ];
@@ -52,7 +53,7 @@ test("all primary routes have zero horizontal overflow across mobile-to-desktop 
         return document.documentElement.scrollWidth - window.innerWidth;
       });
       expect(await page.evaluate(() => getComputedStyle(document.documentElement)
-        .getPropertyValue("--color-primary").trim().toUpperCase())).toBe("#3B82F6");
+        .getPropertyValue("--color-primary").trim().toUpperCase())).toBe("#60A5FA");
       expect(overflowDark, `Horizontal overflow on ${route} @ ${width}px (dark)`).toBeLessThanOrEqual(1);
     }
   }

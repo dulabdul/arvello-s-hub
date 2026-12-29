@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { updateProposalSchema, withItemTotal } from "@/lib/services/proposal/input";
 import {
   decideProposal,
   ProposalError,
@@ -19,14 +20,14 @@ export async function GET(
       where: { id: params.id },
       include: {
         client: {
-          select: { name: true, company: true }
+          select: { name: true, company: true, phone: true }
         }
       }
     });
 
     if (!proposal) {
       return NextResponse.json(
-        { error: "Proposal not found" },
+        { error: "Proposal tidak ditemukan." },
         { status: 404 }
       );
     }
@@ -35,7 +36,7 @@ export async function GET(
   } catch (error) {
     console.error("Error fetching proposal:", error);
     return NextResponse.json(
-      { error: "Failed to fetch proposal" },
+      { error: "Proposal gagal dimuat." },
       { status: 500 }
     );
   }
@@ -49,17 +50,21 @@ export async function PUT(
   if (denied) return denied;
   try {
     const params = await context.params;
-    const body = await req.json();
+    const parsed = updateProposalSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
+    }
+    const { status, revokedAt, ...fields } = withItemTotal(parsed.data);
 
     const existing = await prisma.proposal.findUnique({
       where: { id: params.id },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Proposal not found" }, { status: 404 });
+      return NextResponse.json({ error: "Proposal tidak ditemukan." }, { status: 404 });
     }
 
     const isFinal = existing.status === "ACCEPTED" || existing.status === "REJECTED";
-    if (isFinal && body.status && body.status !== existing.status) {
+    if (isFinal && status && status !== existing.status) {
       return NextResponse.json(
         { error: "Keputusan proposal sudah final dan tidak dapat diubah." },
         { status: 409 },
@@ -67,26 +72,23 @@ export async function PUT(
     }
 
     if (
-      (body.status === "ACCEPTED" || body.status === "REJECTED") &&
-      existing.status !== body.status
+      (status === "ACCEPTED" || status === "REJECTED") &&
+      existing.status !== status
     ) {
-      const action = body.status === "ACCEPTED" ? "ACCEPT" : "REJECT";
+      const action = status === "ACCEPTED" ? "ACCEPT" : "REJECT";
       await decideProposal(existing.token, action);
       const updated = await prisma.proposal.findUniqueOrThrow({ where: { id: params.id } });
       return NextResponse.json(updated);
     }
 
-    const dataToUpdate: Record<string, unknown> = {};
-    if (body.title !== undefined) dataToUpdate.title = body.title;
-    if (body.clientId !== undefined) dataToUpdate.clientId = body.clientId;
-    if (body.prospectName !== undefined) dataToUpdate.prospectName = body.prospectName;
-    if (body.prospectEmail !== undefined) dataToUpdate.prospectEmail = body.prospectEmail;
-    if (body.content !== undefined) dataToUpdate.content = body.content;
-    if (body.total !== undefined) dataToUpdate.total = body.total;
-    if (body.currency !== undefined) dataToUpdate.currency = body.currency;
-    if (body.revokedAt !== undefined) {
-      dataToUpdate.revokedAt = body.revokedAt ? new Date(body.revokedAt) : null;
+    if (isFinal && Object.values(fields).some((value) => value !== undefined)) {
+      return NextResponse.json({ error: "Isi proposal yang sudah diputuskan tidak dapat diubah." }, { status: 409 });
     }
+
+    const dataToUpdate = {
+      ...fields,
+      ...(revokedAt !== undefined ? { revokedAt: revokedAt ? new Date(revokedAt) : null } : {}),
+    };
 
     if (Object.keys(dataToUpdate).length > 0) {
       await prisma.proposal.update({
@@ -95,15 +97,15 @@ export async function PUT(
       });
     }
 
-    if (body.status === "SENT" && existing.status !== "SENT") {
+    if (status === "SENT") {
       const published = await publishProposal(params.id);
       return NextResponse.json(published);
     }
 
-    if (body.status !== undefined && body.status !== existing.status) {
+    if (status !== undefined && status !== existing.status) {
       const updated = await prisma.proposal.update({
         where: { id: params.id },
-        data: { status: body.status },
+        data: { status: status },
       });
       return NextResponse.json(updated);
     }
@@ -116,7 +118,7 @@ export async function PUT(
     }
     console.error("Error updating proposal:", error);
     return NextResponse.json(
-      { error: "Failed to update proposal" },
+      { error: "Proposal belum tersimpan. Coba lagi." },
       { status: 500 }
     );
   }
@@ -138,7 +140,7 @@ export async function DELETE(
   } catch (error) {
     console.error("Error deleting proposal:", error);
     return NextResponse.json(
-      { error: "Failed to delete proposal" },
+      { error: "Proposal gagal dihapus. Coba lagi." },
       { status: 500 }
     );
   }

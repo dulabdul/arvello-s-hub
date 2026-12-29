@@ -78,7 +78,7 @@ test("projects lifecycle: two clients, status change activity, milestone complet
     const p1Acts = await (await request.get(`/api/projects/${project1.id}/activities`)).json();
     expect(p1Acts.activities.length).toBe(2);
     expect(p1Acts.activities.some((a: { message: string }) => a.message === noteText)).toBe(true);
-    expect(p1Acts.activities.filter((a: { message: string }) => a.message.includes("IN_PROGRESS")).length).toBe(1);
+    expect(p1Acts.activities.filter((a: { message: string }) => a.message.includes("Berjalan")).length).toBe(1);
 
     const p2Acts = await (await request.get(`/api/projects/${project2.id}/activities`)).json();
     expect(p2Acts.activities.length).toBe(0);

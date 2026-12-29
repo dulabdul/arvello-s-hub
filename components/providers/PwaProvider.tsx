@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 function measureEnvSafeAreaTop(): number {
   const probe = document.createElement("div");
@@ -53,15 +53,11 @@ function syncIosSafeArea() {
 }
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isInstallable, setIsInstallable] = useState(false);
-
   useEffect(() => {
     syncIosSafeArea();
     window.addEventListener("resize", syncIosSafeArea);
     window.addEventListener("orientationchange", syncIosSafeArea);
 
-    // 1. Register Service Worker
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker
         .register("/sw.js")
@@ -83,19 +79,9 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         });
     }
 
-    // 2. Capture beforeinstallprompt for native install capabilities
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-      setIsInstallable(true);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
     return () => {
       window.removeEventListener("resize", syncIosSafeArea);
       window.removeEventListener("orientationchange", syncIosSafeArea);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     };
   }, []);
 

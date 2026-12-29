@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../../lib/db/prisma";
 import { decideProposal, viewProposal, publishProposal } from "../../lib/services/proposal/decision";
-import { assertTestDatabase } from "../helpers/database";
+import { assertTestDatabase, removeClients } from "../helpers/database";
 
 test("proposal disclosure, duplicate decisions and rollback", async () => {
   assertTestDatabase();
@@ -37,6 +37,6 @@ test("proposal disclosure, duplicate decisions and rollback", async () => {
     assert.equal((await prisma.proposal.findUniqueOrThrow({where:{id:bad.id}})).status,"SENT");
   } finally {
     await prisma.proposal.deleteMany({where:{title:email}});
-    await prisma.client.deleteMany({where:{email}});
+    await removeClients((await prisma.client.findMany({ where: { email }, select: { id: true } })).map((client) => client.id));
   }
 });

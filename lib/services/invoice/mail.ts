@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { getBusinessProfile } from "@/lib/db/business";
+import { formatDate } from "@/lib/dates";
 import { prisma } from "@/lib/db/prisma";
 import {
   deliverPending,
@@ -49,7 +51,9 @@ async function buildInvoiceMailPayload(invoiceId: string, recipient: string) {
     .map((p) => ({ receivedOn: p.receivedOn, label: p.label, amount: p.amount }));
 
   const items = Array.isArray(invoice.items) ? (invoice.items as unknown as InvoiceItem[]) : [];
+  const business = await getBusinessProfile();
   const pdfDoc = generateInvoicePDF({
+    business,
     number: invoice.number,
     clientName: invoice.client.name,
     clientCompany: invoice.client.company,
@@ -69,11 +73,11 @@ async function buildInvoiceMailPayload(invoiceId: string, recipient: string) {
     payments: activePayments,
   });
   const pdfBase64 = Buffer.from(pdfDoc.output("arraybuffer")).toString("base64");
-  const dueText = formatWibDate(invoice.dueDate);
+  const dueText = formatDate(invoice.dueDate, "long");
 
   const balanceBlock =
     paymentDetails.balance.paidMinor > 0
-      ? `<p>Sudah diterima: <strong>${escapeHtml(summary.paidText)}</strong> · Sisa tagihan: <strong>${escapeHtml(summary.remainingText)}</strong></p>`
+      ? `<p>Sudah diterima: <strong>${escapeHtml(summary.paidText)}</strong>. Sisa tagihan: <strong>${escapeHtml(summary.remainingText)}</strong></p>`
       : `<p>Sisa tagihan: <strong>${escapeHtml(summary.remainingText)}</strong></p>`;
 
   return {
@@ -82,11 +86,11 @@ async function buildInvoiceMailPayload(invoiceId: string, recipient: string) {
     summary,
     payload: {
       to: recipient,
-      subject: `Invoice ${invoice.number} — ${invoice.project.name}`,
+      subject: `Invoice ${invoice.number}: ${invoice.project.name}`,
       html: `<p>Halo ${escapeHtml(invoice.client.name)},</p>
 <p>Terlampir invoice <strong>${escapeHtml(invoice.number)}</strong> untuk proyek <strong>${escapeHtml(invoice.project.name)}</strong> sebesar <strong>${escapeHtml(summary.totalText)}</strong> dengan jatuh tempo <strong>${escapeHtml(dueText)}</strong>.</p>
 ${balanceBlock}
-<p>Terima kasih.</p>`,
+<p>Terima kasih,<br>${escapeHtml(business.name)}</p>`,
       attachments: [
         {
           filename: `Invoice_${invoice.number}.pdf`,

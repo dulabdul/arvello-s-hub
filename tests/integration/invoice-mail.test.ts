@@ -7,7 +7,7 @@ import {
   scheduleInvoiceReminders,
   processInvoiceMailDeliveries,
 } from "../../lib/services/invoice/mail";
-import { assertTestDatabase } from "../helpers/database";
+import { assertTestDatabase, removeClients } from "../helpers/database";
 
 test("invoice email sending and reminders handle validation, double-click, provider failure, paid guard, dueDate change, and cron repeat", async () => {
   assertTestDatabase();
@@ -181,6 +181,6 @@ test("invoice email sending and reminders handle validation, double-click, provi
     assert.ok(deliveredIds.includes(invPlus3.id));
   } finally {
     await prisma.emailDelivery.deleteMany({ where: { sourceId: { in: createdInvoiceIds } } });
-    await prisma.client.deleteMany({ where: { id: { in: [client.id, clientNoEmail.id] } } });
+    await removeClients([client.id, clientNoEmail.id]);
   }
 });

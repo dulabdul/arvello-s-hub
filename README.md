@@ -1,6 +1,6 @@
 # Freelancer Hub
 
-Platform web personal (single-user) untuk mengelola operasional freelancer developer/IT: klien, proyek & milestone, invoice & pelunasan, laporan keuangan multi-mata uang (IDR/USD), portfolio publik, proposal klien, serta manajemen domain & DNS Cloudflare.
+Platform web personal (single-user) untuk mengelola operasional freelancer developer/IT: klien, proyek & termin, pencatatan jam, invoice & pelunasan, tagihan rutin, laporan keuangan multi-mata uang (IDR/USD), portfolio publik, proposal klien, serta manajemen domain & DNS Cloudflare.
 
 ## Tech Stack
 
@@ -41,6 +41,16 @@ npm run build
 npm run test:e2e
 npx playwright test -c tests/performance/playwright.config.ts
 ```
+
+## Alur Tagihan
+
+- **Termin:** isi nilai pada tugas proyek. Setelah tugas selesai, tombol tagih membuat draf invoice.
+- **Kontrak per jam:** catat jam di halaman proyek, lalu jadikan jam yang belum ditagih sebagai draf invoice.
+- **Tagihan rutin dan perpanjangan domain:** workflow `invoice-reminders.yml` membuat draf invoice pada tanggalnya. Draf tidak pernah terkirim sendiri.
+- **Proposal dan pengingat WhatsApp:** aplikasi membuka chat dengan pesan terisi. Anda yang menekan kirim.
+- **Data usaha di PDF:** ubah di Pengaturan, bagian Identitas usaha.
+
+Fitur ini membutuhkan migrasi `202612290001_billing_tools`. Jalankan migrasi sebelum merilis aplikasi, sesuai [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Dokumentasi & Pelacakan Audit
 

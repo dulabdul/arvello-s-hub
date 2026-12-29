@@ -46,7 +46,7 @@ export async function POST(req: Request) {
           chunk.map(async (d) => {
             try {
               const whois = await lookupWhois(d.name);
-              const dataToUpdate: any = {};
+              const dataToUpdate: { registrar?: string; expiresAt?: Date; createdAt?: Date } = {};
 
               if (whois.matchedRegistrar) {
                 dataToUpdate.registrar = whois.matchedRegistrar;
@@ -89,10 +89,10 @@ export async function POST(req: Request) {
       { error: "Parameter tidak lengkap (butuh domainId, domainName, atau batchAll)" },
       { status: 400 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error in whois route:", error);
     return NextResponse.json(
-      { error: error.message || "Gagal memproses WHOIS" },
+      { error: "WHOIS tidak bisa dihubungi. Coba lagi." },
       { status: 500 }
     );
   }

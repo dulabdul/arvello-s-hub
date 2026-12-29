@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import {
   buildReportCsv,
-  buildReportPdfBytes,
   fromMinorUnits,
   getWibMonthRange,
   getWibParts,
@@ -12,7 +11,6 @@ import {
 
 export {
   buildReportCsv,
-  buildReportPdfBytes,
   getWibMonthRange,
   getWibParts,
   getWibYearRange,
@@ -62,8 +60,8 @@ export async function getPeriodReport(
       LEFT JOIN "Client" c ON c."id" = i."clientId"
       WHERE t."currency" = ${normalizedCurrency}
         AND t."voidedAt" IS NULL
-        AND t."date" >= ${start}
-        AND t."date" < ${endExclusive}
+        AND t."date" >= (${start}::timestamptz AT TIME ZONE 'UTC')
+        AND t."date" < (${endExclusive}::timestamptz AT TIME ZONE 'UTC')
       ORDER BY t."date" DESC
     `,
     prisma.$queryRaw<Array<{ pending: number }>>`
@@ -81,29 +79,27 @@ export async function getPeriodReport(
     `,
   ]);
 
-  const transactions = rawTransactions.map(({ invoiceClientId: _cid, invoiceClientName: _cname, ...t }) => t);
+  // Client fields only feed the top client list below.
+  const transactions = rawTransactions.map((row) => ({ ...row, invoiceClientId: undefined, invoiceClientName: undefined }));
   const summary = summarizeTransactions(transactions, normalizedCurrency);
 
-  const reportYear = getWibParts(start).year;
-  const monthlyMinor = Array.from({ length: 12 }, (_, i) => ({
-    name: MONTH_LABELS[i],
-    income: 0,
-    expense: 0,
-  }));
+  // A bounded report shows its own calendar year. "All time" has no single year, so it shows the last 12 months.
+  const today = getWibParts(new Date());
+  const isSingleYear = endExclusive.getTime() - start.getTime() <= 366 * 86_400_000;
+  const firstMonth = isSingleYear ? getWibParts(start).year * 12 : today.year * 12 + today.month - 12;
+  const monthlyMinor = Array.from({ length: 12 }, (_, i) => {
+    const year = Math.floor((firstMonth + i) / 12);
+    const label = MONTH_LABELS[(firstMonth + i) % 12];
+    return { name: isSingleYear ? label : `${label} ${String(year).slice(2)}`, income: 0, expense: 0 };
+  });
 
   const clientRevenueMinor: Record<string, { id: string; name: string; total: number }> = {};
 
   for (const t of rawTransactions) {
     const parts = getWibParts(new Date(t.date));
     const minor = toMinorUnits(t.amount, normalizedCurrency);
-    if (parts.year === reportYear) {
-      const idx = parts.month - 1;
-      if (t.type === "INCOME") {
-        monthlyMinor[idx].income += minor;
-      } else {
-        monthlyMinor[idx].expense += minor;
-      }
-    }
+    const month = monthlyMinor[parts.year * 12 + parts.month - 1 - firstMonth];
+    if (month) month[t.type === "INCOME" ? "income" : "expense"] += minor;
     if (t.type === "INCOME" && t.invoiceId && t.invoiceClientId && t.invoiceClientName) {
       const clientId = t.invoiceClientId;
       if (!clientRevenueMinor[clientId]) {

@@ -1,200 +1,133 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { PublicProjectView } from "@/components/modules/PublicProjectView";
-import { ProjectData } from "@/lib/db/store";
+import { useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/Button";
+import { FormError } from "@/components/ui/FormError";
+import { Input, Textarea } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
+import { errorText, sendJson } from "@/lib/client/api";
+import type { ProjectStatus } from "@/types/status";
+import { PublicProjectView } from "./PublicProjectView";
 
-interface ProjectPublicationModalProps {
-  project: ProjectData | null;
-  onClose: () => void;
-  onSaved: () => void;
+export interface PublishableProject {
+  id: string;
+  name: string;
+  status: ProjectStatus;
+  isPublished?: boolean;
+  publicSummary?: string | null;
+  stack?: string[];
+  caseStudy?: string | null;
+  demoUrl?: string | null;
+  repoUrl?: string | null;
 }
 
 export function ProjectPublicationModal({
   project,
   onClose,
   onSaved,
-}: ProjectPublicationModalProps) {
-  const [isPublished, setIsPublished] = useState(false);
-  const [publicSummary, setPublicSummary] = useState("");
-  const [stackText, setStackText] = useState("");
-  const [caseStudy, setCaseStudy] = useState("");
-  const [demoUrl, setDemoUrl] = useState("");
-  const [repoUrl, setRepoUrl] = useState("");
+}: {
+  project: PublishableProject;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const canPublish = project.status === "COMPLETED";
+  const [values, setValues] = useState({
+    isPublished: canPublish && Boolean(project.isPublished),
+    publicSummary: project.publicSummary ?? "",
+    stackText: (project.stack ?? []).join(", "),
+    caseStudy: project.caseStudy ?? "",
+    demoUrl: project.demoUrl ?? "",
+    repoUrl: project.repoUrl ?? "",
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const set = (patch: Partial<typeof values>) => setValues((current) => ({ ...current, ...patch }));
+  const stack = values.stackText.split(",").map((item) => item.trim()).filter(Boolean);
 
-  useEffect(() => {
-    if (!project) return;
-    setIsPublished(Boolean(project.isPublished));
-    setPublicSummary(project.publicSummary ?? "");
-    setStackText((project.stack ?? []).join(", "));
-    setCaseStudy(project.caseStudy ?? "");
-    setDemoUrl(project.demoUrl ?? "");
-    setRepoUrl(project.repoUrl ?? "");
-    setError("");
-  }, [project]);
-
-  if (!project) return null;
-
-  const parsedStack = stackText
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-
-  const canPublish = project.status === "COMPLETED";
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(`/api/projects/${project.id}/publication`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          isPublished: canPublish ? isPublished : false,
-          publicSummary,
-          stack: parsedStack,
-          caseStudy,
-          demoUrl,
-          repoUrl,
-        }),
+      const { isPublished, publicSummary, caseStudy, demoUrl, repoUrl } = values;
+      await sendJson(`/api/projects/${project.id}/publication`, "PUT", {
+        isPublished,
+        publicSummary,
+        stack,
+        caseStudy,
+        demoUrl,
+        repoUrl,
       });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const message = payload.error || "Gagal memperbarui publikasi proyek.";
-        setError(message);
-        toast.error(message);
-        return;
-      }
-      toast.success(
-        payload.isPublished
-          ? "Proyek diterbitkan ke portofolio publik."
-          : "Pengaturan publikasi disimpan (tidak ditampilkan di publik).",
-      );
+      toast.success(values.isPublished ? "Proyek tampil di portofolio." : "Tersimpan. Proyek belum tampil di portofolio.");
       onSaved();
       onClose();
-    } catch {
-      const message = "Terjadi kesalahan jaringan saat menyimpan publikasi.";
-      setError(message);
-      toast.error(message);
+    } catch (cause) {
+      setError(errorText(cause, "Portofolio belum tersimpan. Periksa koneksi, lalu coba lagi."));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal
-      isOpen={!!project}
-      onClose={onClose}
-      title={`Publikasi Portofolio: ${project.name}`}
-    >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
-            {error}
-          </div>
-        )}
-
-        <label className="flex items-start gap-3 p-3 rounded-lg border border-brand-border bg-brand-bg/40 cursor-pointer">
+    <Modal isOpen onClose={onClose} title="Atur portofolio" description={project.name} maxWidth="lg">
+      <form onSubmit={save} className="space-y-4">
+        <FormError message={error} />
+        <label className={`flex min-h-11 items-start gap-3 ${canPublish ? "cursor-pointer" : "cursor-not-allowed"}`}>
           <input
             type="checkbox"
-            checked={canPublish && isPublished}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-brand-primary"
+            checked={values.isPublished}
             disabled={!canPublish}
-            onChange={(e) => setIsPublished(e.target.checked)}
-            className="mt-1 rounded border-brand-border"
+            onChange={(e) => set({ isPublished: e.target.checked })}
           />
-          <div className="text-sm">
-            <span className="font-medium text-brand-text block">
-              Tampilkan di halaman publik /portfolio
-            </span>
-            <span className="text-xs text-brand-muted">
+          <span>
+            <span className="block font-medium text-brand-text">Tampilkan di halaman portofolio</span>
+            <span className="block text-sm text-brand-muted">
               {canPublish
-                ? "Hanya kolom di bawah yang dikirim ke pengunjung. Nilai kontrak, deskripsi internal, dan kontak klien tidak ikut tampil."
-                : "Hanya proyek berstatus Selesai (COMPLETED) yang dapat diterbitkan."}
+                ? "Pengunjung hanya melihat isian di bawah. Nilai proyek dan data klien tidak ditampilkan."
+                : "Ubah status proyek menjadi Selesai supaya bisa ditampilkan."}
             </span>
-          </div>
+          </span>
         </label>
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-brand-muted">
-            Ringkasan Publik
-          </label>
-          <textarea
-            rows={2}
-            maxLength={1000}
-            value={publicSummary}
-            onChange={(e) => setPublicSummary(e.target.value)}
-            placeholder="Ringkasan singkat hasil proyek untuk pengunjung."
-            className="w-full rounded-lg border border-brand-border bg-brand-surface px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
-          />
-        </div>
-
-        <Input
-          label="Teknologi / Stack (pisahkan dengan koma)"
-          placeholder="Next.js, PostgreSQL, Tailwind CSS"
-          value={stackText}
-          onChange={(e) => setStackText(e.target.value)}
+        <Textarea
+          label="Ringkasan"
+          rows={3}
+          maxLength={1000}
+          value={values.publicSummary}
+          onChange={(e) => set({ publicSummary: e.target.value })}
         />
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-brand-muted">
-            Studi Kasus (Opsional)
-          </label>
-          <textarea
-            rows={3}
-            maxLength={10000}
-            value={caseStudy}
-            onChange={(e) => setCaseStudy(e.target.value)}
-            placeholder="Tantangan, solusi, dan dampak proyek."
-            className="w-full rounded-lg border border-brand-border bg-brand-surface px-3 py-2 text-sm text-brand-text focus:outline-none focus:ring-2 focus:ring-brand-primary/30"
-          />
+        <Input label="Teknologi" hint="Pisahkan dengan koma." value={values.stackText} onChange={(e) => set({ stackText: e.target.value })} />
+        <Textarea
+          label="Studi kasus (opsional)"
+          rows={5}
+          maxLength={10000}
+          value={values.caseStudy}
+          onChange={(e) => set({ caseStudy: e.target.value })}
+        />
+        <div className="grid gap-4 @lg:grid-cols-2">
+          <Input label="Tautan situs (opsional)" type="url" value={values.demoUrl} onChange={(e) => set({ demoUrl: e.target.value })} />
+          <Input label="Tautan kode (opsional)" type="url" value={values.repoUrl} onChange={(e) => set({ repoUrl: e.target.value })} />
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label="URL Demo (Opsional)"
-            type="url"
-            placeholder="https://demo.example.com"
-            value={demoUrl}
-            onChange={(e) => setDemoUrl(e.target.value)}
-          />
-          <Input
-            label="URL Repository (Opsional)"
-            type="url"
-            placeholder="https://github.com/user/repo"
-            value={repoUrl}
-            onChange={(e) => setRepoUrl(e.target.value)}
-          />
-        </div>
-
-        <div className="rounded-lg border border-brand-border p-4 bg-brand-bg/30">
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-muted mb-2">
-            Pratinjau Publik
-          </p>
+        <section aria-labelledby="pratinjau" className="border-t border-brand-border pt-4">
+          <h3 id="pratinjau" className="mb-2 text-sm text-brand-muted">Yang dilihat pengunjung</h3>
           <PublicProjectView
             project={{
               name: project.name,
-              publicSummary: publicSummary || null,
-              stack: parsedStack,
-              caseStudy: caseStudy || null,
-              demoUrl: demoUrl || null,
-              repoUrl: repoUrl || null,
+              publicSummary: values.publicSummary || null,
+              stack,
+              caseStudy: values.caseStudy || null,
+              demoUrl: values.demoUrl || null,
+              repoUrl: values.repoUrl || null,
             }}
           />
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+        </section>
+        <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Menyimpan..." : "Simpan Publikasi"}
+          <Button type="submit" loading={saving}>
+            Simpan portofolio
           </Button>
         </div>
       </form>

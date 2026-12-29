@@ -2,6 +2,7 @@ import { requireSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { z } from "zod";
+import { PROJECT_STATUS_MAP } from "@/types/status";
 
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
@@ -9,9 +10,15 @@ const updateSchema = z.object({
   status: z.enum(["LEAD", "NEGOTIATION", "IN_PROGRESS", "REVIEW", "COMPLETED", "CANCELLED"]).optional(),
   contractType: z.enum(["FIXED", "HOURLY"]).optional(),
   value: z.number().nonnegative().optional(),
+  currency: z.enum(["IDR", "USD"]).optional(),
+  hourlyRate: z.number().positive().optional().nullable(),
   startDate: z.string().optional().nullable(),
   deadline: z.string().optional().nullable(),
 });
+
+class CurrencyLockedError extends Error {
+  message = "Mata uang tidak bisa diganti karena proyek ini sudah punya invoice.";
+}
 
 export async function PUT(
   request: Request,
@@ -25,15 +32,23 @@ export async function PUT(
     const validated = updateSchema.parse(body);
 
     const updateData: Record<string, unknown> = { ...validated };
-    if (validated.startDate) updateData.startDate = new Date(validated.startDate);
-    if (validated.deadline) updateData.deadline = new Date(validated.deadline);
+    for (const key of ["startDate", "deadline"] as const) {
+      const value = validated[key];
+      if (value !== undefined) updateData[key] = value ? new Date(value) : null;
+    }
     if (validated.status && validated.status !== "COMPLETED") {
       updateData.isPublished = false;
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const existing = await tx.project.findUnique({ where: { id }, select: { id: true, status: true } });
+      const existing = await tx.project.findUnique({
+        where: { id },
+        select: { id: true, status: true, currency: true, _count: { select: { invoices: true } } },
+      });
       if (!existing) return null;
+      if (validated.currency && validated.currency !== existing.currency && existing._count.invoices > 0) {
+        throw new CurrencyLockedError();
+      }
 
       const project = await tx.project.update({
         where: { id },
@@ -45,7 +60,7 @@ export async function PUT(
         await tx.projectActivity.create({
           data: {
             projectId: id,
-            message: `Status proyek berubah dari ${existing.status} menjadi ${validated.status}`,
+            message: `Status berubah dari ${PROJECT_STATUS_MAP[existing.status].label} menjadi ${PROJECT_STATUS_MAP[validated.status].label}`,
           },
         });
       }
@@ -65,6 +80,9 @@ export async function PUT(
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.errors[0].message }, { status: 400 });
+    }
+    if (error instanceof CurrencyLockedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
     }
     return NextResponse.json({ error: "Gagal memperbarui proyek" }, { status: 500 });
   }

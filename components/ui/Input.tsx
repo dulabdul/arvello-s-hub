@@ -1,4 +1,45 @@
+"use client";
+
 import React from "react";
+import { ChevronDown } from "lucide-react";
+
+const CONTROL =
+  "w-full min-w-0 rounded-lg border bg-brand-surface text-base text-brand-text transition-colors placeholder:text-brand-muted disabled:bg-brand-text/5 disabled:text-brand-muted sm:text-sm";
+
+function borderClass(error?: string) {
+  return error ? "border-brand-danger" : "border-brand-border hover:border-brand-muted";
+}
+
+interface FieldProps {
+  id: string;
+  label?: string;
+  required?: boolean;
+  error?: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+function Field({ id, label, required, error, hint, className = "", children }: FieldProps) {
+  return (
+    <div className={`flex w-full min-w-0 flex-col gap-1.5 ${className}`}>
+      {label && (
+        <label htmlFor={id} className="text-sm font-medium text-brand-text">
+          {label}
+          {required && <span className="ml-0.5 text-brand-danger" aria-hidden="true">*</span>}
+        </label>
+      )}
+      {children}
+      {hint && !error && <p id={`${id}-hint`} className="text-sm text-brand-muted">{hint}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="text-sm text-brand-danger">{error}</p>}
+    </div>
+  );
+}
+
+function describedBy(id: string, error?: string, hint?: string) {
+  if (error) return `${id}-error`;
+  return hint ? `${id}-hint` : undefined;
+}
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -11,65 +52,97 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
     return (
-      <div className="w-full flex flex-col gap-1.5">
-        {label && (
-          <label htmlFor={inputId} className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            {label}
-            {props.required && <span className="text-rose-500 ml-0.5">*</span>}
-          </label>
-        )}
+      <Field id={inputId} label={label} required={props.required} error={error} hint={hint}>
         <input
           id={inputId}
           ref={ref}
-          className={`h-11 px-3.5 rounded-lg border text-base sm:text-sm text-brand-text bg-brand-surface placeholder:text-brand-muted transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/20 focus-visible:border-brand-primary disabled:opacity-50 disabled:bg-brand-bg [&::-webkit-calendar-picker-indicator]:opacity-50 [&::-webkit-calendar-picker-indicator]:hover:opacity-100 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:dark:invert ${
-            error
-              ? "border-brand-danger focus-visible:border-brand-danger focus-visible:ring-brand-danger/20"
-              : "border-brand-border"
-          } ${className}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(inputId, error, hint)}
+          className={`h-11 px-3.5 ${CONTROL} ${borderClass(error)} ${className}`}
           {...props}
         />
-        {hint && !error && <p className="text-xs text-brand-muted">{hint}</p>}
-        {error && <p className="text-xs text-brand-danger">{error}</p>}
-      </div>
+      </Field>
     );
   }
 );
 
 Input.displayName = "Input";
 
-interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
   error?: string;
-  options: { label: string; value: string }[];
+  hint?: string;
 }
 
-export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, options, className = "", ...props }, ref) => {
+export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
+  ({ label, error, hint, className = "", id, rows = 3, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id ?? generatedId;
     return (
-      <div className="w-full flex flex-col gap-1.5">
-        {label && (
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            {label}
-            {props.required && <span className="text-rose-500 ml-0.5">*</span>}
-          </label>
-        )}
-        <select
+      <Field id={inputId} label={label} required={props.required} error={error} hint={hint}>
+        <textarea
+          id={inputId}
           ref={ref}
-          className={`h-11 px-3 rounded-lg border text-base sm:text-sm text-brand-text bg-brand-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/20 focus-visible:border-brand-primary ${
-            error
-              ? "border-brand-danger focus-visible:border-brand-danger focus-visible:ring-brand-danger/20"
-              : "border-brand-border"
-          } ${className}`}
+          rows={rows}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(inputId, error, hint)}
+          className={`px-3.5 py-2.5 leading-relaxed ${CONTROL} ${borderClass(error)} ${className}`}
           {...props}
-        >
-          {options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        {error && <p className="text-xs text-brand-danger">{error}</p>}
-      </div>
+        />
+      </Field>
+    );
+  }
+);
+
+Textarea.displayName = "Textarea";
+
+export interface SelectOption {
+  label: string;
+  value: string;
+  disabled?: boolean;
+}
+
+interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+  label?: string;
+  error?: string;
+  hint?: string;
+  options: SelectOption[];
+  controlSize?: "sm" | "md";
+  wrapperClassName?: string;
+}
+
+/**
+ * The only select in the app. The browser chevron is hidden and replaced by one that
+ * has its own reserved space, so long labels truncate instead of running under it.
+ */
+export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
+  ({ label, error, hint, options, controlSize = "md", wrapperClassName = "", className = "", id, ...props }, ref) => {
+    const generatedId = React.useId();
+    const selectId = id ?? generatedId;
+    const height = controlSize === "sm" ? "h-11 md:h-9" : "h-11";
+    return (
+      <Field id={selectId} label={label} required={props.required} error={error} hint={hint} className={wrapperClassName}>
+        <div className="relative min-w-0">
+          <select
+            id={selectId}
+            ref={ref}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy(selectId, error, hint)}
+            className={`peer appearance-none truncate pl-3.5 pr-10 ${height} ${CONTROL} ${borderClass(error)} ${className}`}
+            {...props}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value} disabled={option.disabled} className="bg-brand-surface text-brand-text">
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted peer-disabled:opacity-60"
+            aria-hidden="true"
+          />
+        </div>
+      </Field>
     );
   }
 );
@@ -169,13 +242,7 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
     };
 
     return (
-      <div className="w-full flex flex-col gap-1.5">
-        {label && (
-          <label htmlFor={inputId} className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            {label}
-            {props.required && <span className="text-rose-500 ml-0.5">*</span>}
-          </label>
-        )}
+      <Field id={inputId} label={label} required={props.required} error={error} hint={hint}>
         <div className="relative">
           <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-brand-muted">
             {prefix}
@@ -187,17 +254,13 @@ export const CurrencyInput = React.forwardRef<HTMLInputElement, CurrencyInputPro
             inputMode={allowDecimal ? "decimal" : "numeric"}
             value={displayValue}
             onChange={handleChange}
-            className={`w-full h-11 pl-10 pr-3.5 rounded-lg border tabular-nums text-base sm:text-sm text-brand-text bg-brand-surface placeholder:text-brand-muted transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/20 focus-visible:border-brand-primary disabled:opacity-50 disabled:bg-brand-bg ${
-              error
-                ? "border-brand-danger focus-visible:border-brand-danger focus-visible:ring-brand-danger/20"
-                : "border-brand-border"
-            } ${className}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy(inputId, error, hint)}
+            className={`h-11 pl-10 pr-3.5 tabular-nums ${CONTROL} ${borderClass(error)} ${className}`}
             {...props}
           />
         </div>
-        {hint && !error && <p className="text-xs text-brand-muted">{hint}</p>}
-        {error && <p className="text-xs text-brand-danger">{error}</p>}
-      </div>
+      </Field>
     );
   }
 );

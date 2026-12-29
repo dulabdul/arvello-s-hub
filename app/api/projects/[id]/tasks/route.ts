@@ -8,6 +8,7 @@ const createTaskSchema = z.object({
   milestone: z.boolean().optional().default(false),
   done: z.boolean().optional().default(false),
   dueDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional().nullable(),
+  amount: z.number().positive("Nominal termin harus lebih dari 0").optional().nullable(),
 });
 
 const patchTaskSchema = z.object({
@@ -16,6 +17,7 @@ const patchTaskSchema = z.object({
   milestone: z.boolean().optional(),
   done: z.boolean().optional(),
   dueDate: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional().nullable(),
+  amount: z.number().positive("Nominal termin harus lebih dari 0").optional().nullable(),
 });
 
 function parseDate(raw?: string | null): Date | null | undefined {
@@ -40,6 +42,7 @@ export async function GET(
 
   const tasks = await prisma.task.findMany({
     where: { projectId: id },
+    include: { invoice: { select: { id: true, number: true, status: true } } },
     orderBy: [{ done: "asc" }, { dueDate: "asc" }, { createdAt: "asc" }],
   });
 
@@ -85,6 +88,7 @@ export async function POST(
       milestone: parsed.data.milestone,
       done: parsed.data.done,
       dueDate: parseDate(parsed.data.dueDate) ?? null,
+      amount: parsed.data.milestone ? parsed.data.amount : null,
     },
   });
 
@@ -112,6 +116,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Tugas tidak ditemukan pada proyek ini" }, { status: 404 });
   }
 
+  if (existing.invoiceId && parsed.data.amount !== undefined && parsed.data.amount !== existing.amount) {
+    return NextResponse.json({ error: "Termin ini sudah ditagih. Ubah nominalnya di invoice." }, { status: 409 });
+  }
+
   const updated = await prisma.task.update({
     where: { id: existing.id },
     data: {
@@ -119,6 +127,7 @@ export async function PATCH(
       ...(parsed.data.milestone !== undefined ? { milestone: parsed.data.milestone } : {}),
       ...(parsed.data.done !== undefined ? { done: parsed.data.done } : {}),
       ...(parsed.data.dueDate !== undefined ? { dueDate: parseDate(parsed.data.dueDate) } : {}),
+      ...(parsed.data.amount !== undefined ? { amount: parsed.data.amount } : {}),
     },
   });
 

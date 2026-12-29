@@ -1,196 +1,122 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { LogOut, Menu, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import {
-  LayoutDashboard,
-  Users,
-  Briefcase,
-  Receipt,
-  Menu,
-  Wallet,
-  FolderGit2,
-  Globe,
-  Settings,
-  LogOut,
-  Plus
-} from "lucide-react";
 import { TransactionModal } from "./TransactionModal";
+import { HOME, INVOICES, NAV_GROUPS, PROJECTS, isActivePath, logout, type NavItem } from "./navigation";
 
-const NAV_ITEMS = [
-  { label: "Home", href: "/", icon: LayoutDashboard },
-  { label: "Proyek", href: "/projects", icon: Briefcase },
-  { label: "", href: "#action", icon: Plus },
-  { label: "Invoice", href: "/invoices", icon: Receipt },
-  { label: "Lainnya", href: "#more", icon: Menu }, // Opens Bottom Sheet
-];
+const TAB_HREFS = [HOME.href, PROJECTS.href, INVOICES.href];
+const MORE_ITEMS = NAV_GROUPS.flatMap((group) => group.items).filter((item) => !TAB_HREFS.includes(item.href));
 
-const EXTRA_ITEMS = [
-  { label: "Klien", href: "/clients", icon: Users },
-  { label: "Keuangan", href: "/finance", icon: Wallet },
-  { label: "Proposal", href: "/proposals", icon: FolderGit2 },
-  { label: "Domain Cloudflare", href: "/domains", icon: Globe },
-  { label: "Pengaturan", href: "/settings", icon: Settings },
-];
+const TAB = "flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs transition-colors active:bg-brand-text/10";
+
+function tabTone(active: boolean) {
+  return active ? "font-semibold text-brand-primary" : "font-medium text-brand-muted";
+}
+
+function TabLink({ item, active }: { item: NavItem; active: boolean }) {
+  const Icon = item.icon;
+  return (
+    <Link href={item.href} aria-current={active ? "page" : undefined} className={`${TAB} ${tabTone(active)}`}>
+      <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.5 : 2} aria-hidden="true" />
+      {item.label}
+    </Link>
+  );
+}
 
 export function MobileNav() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const moreActive = moreOpen || MORE_ITEMS.some((item) => isActivePath(pathname, item.href));
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50">
-      <nav className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border-t border-slate-200/50 dark:border-slate-800/50 px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center justify-between shadow-[0_-10px_30px_rgba(0,0,0,0.05)]">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-
-          if (item.href === "#more") {
-            return (
+    <div className="fixed inset-x-0 bottom-0 z-50">
+      <nav
+        aria-label="Menu utama"
+        className="flex items-center gap-1 border-t border-brand-border bg-brand-surface px-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] pt-1"
+      >
+        <TabLink item={HOME} active={isActivePath(pathname, HOME.href)} />
+        <TabLink item={PROJECTS} active={isActivePath(pathname, PROJECTS.href)} />
+        <div className="flex flex-1 justify-center">
+          <TransactionModal
+            trigger={(open) => (
               <button
-                key="more"
-                onClick={() => setIsMoreOpen(true)}
-                className="relative flex flex-col items-center justify-center min-w-[60px] h-12 transition-all active:scale-95"
+                type="button"
+                onClick={open}
+                aria-label="Catat transaksi"
+                className="flex h-11 w-14 items-center justify-center rounded-xl bg-brand-primary text-brand-on-primary transition-colors active:bg-brand-primary-dark"
               >
-                <div className={`flex flex-col items-center justify-center transition-all duration-300 ${isMoreOpen ? '-translate-y-1' : ''}`}>
-                  <Icon
-                    className={`w-6 h-6 mb-1 transition-colors ${
-                      isMoreOpen ? "text-brand-primary" : "text-brand-muted"
-                    }`}
-                    strokeWidth={isMoreOpen ? 2.5 : 2}
-                  />
-                  <span 
-                    className={`text-[10px] font-semibold transition-all duration-300 ${
-                      isMoreOpen ? "text-brand-primary opacity-100" : "text-brand-muted opacity-80"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                  {isMoreOpen && (
-                    <span className="absolute -bottom-1 w-1 h-1 rounded-full bg-brand-primary" />
-                  )}
-                </div>
+                <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
               </button>
-            );
-          }
-
-          if (item.href === "#action") {
-            return (
-              <div key="action" className="flex items-center justify-center min-w-[56px] h-12">
-                <TransactionModal 
-                  customTrigger={
-                    <div
-                      aria-label="Catat Transaksi Cepat"
-                      className="flex items-center justify-center w-12 h-11 bg-brand-primary text-white rounded-2xl shadow-md shadow-brand-primary/30 transition-transform active:scale-95"
-                    >
-                      <Icon className="w-6 h-6" strokeWidth={2.5} />
-                    </div>
-                  }
-                />
-              </div>
-            );
-          }
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="relative flex flex-col items-center justify-center min-w-[60px] h-12 transition-all active:scale-95"
-              onClick={() => setIsMoreOpen(false)}
-            >
-              <div className={`flex flex-col items-center justify-center transition-all duration-300 ${isActive && !isMoreOpen ? '-translate-y-1' : ''}`}>
-                <Icon
-                  className={`w-6 h-6 mb-1 transition-colors ${
-                    isActive && !isMoreOpen ? "text-brand-primary" : "text-brand-muted"
-                  }`}
-                  strokeWidth={isActive && !isMoreOpen ? 2.5 : 2}
-                />
-                <span 
-                  className={`text-[10px] font-semibold transition-all duration-300 ${
-                    isActive && !isMoreOpen ? "text-brand-primary opacity-100" : "text-brand-muted opacity-80"
-                  }`}
-                >
-                  {item.label}
-                </span>
-                
-                {isActive && !isMoreOpen && (
-                  <span className="absolute -bottom-1 w-1 h-1 rounded-full bg-brand-primary" />
-                )}
-              </div>
-            </Link>
-          );
-        })}
+            )}
+          />
+        </div>
+        <TabLink item={INVOICES} active={isActivePath(pathname, INVOICES.href)} />
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen(true)}
+          className={`${TAB} ${tabTone(moreActive)}`}
+        >
+          <Menu className="h-[22px] w-[22px]" strokeWidth={moreActive ? 2.5 : 2} aria-hidden="true" />
+          Lainnya
+        </button>
       </nav>
 
-      <Modal
-        isOpen={isMoreOpen}
-        onClose={() => setIsMoreOpen(false)}
-        title="Menu Lainnya"
-      >
-        <div className="flex flex-col gap-2 pb-4">
-          {EXTRA_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname.startsWith(item.href);
+      <Modal isOpen={moreOpen} onClose={() => setMoreOpen(false)} title="Menu lainnya">
+        <ul className="space-y-1">
+          {MORE_ITEMS.map(({ href, label, icon: Icon }) => {
+            const active = isActivePath(pathname, href);
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setIsMoreOpen(false)}
-                className={`flex items-center gap-4 px-4 py-3 rounded-xl transition-colors active:scale-95 min-h-[52px] ${
-                  isActive 
-                    ? "bg-brand-primary/10 text-brand-primary-dark font-semibold" 
-                    : "text-brand-text hover:bg-brand-bg/50"
-                }`}
-              >
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isActive ? "bg-brand-primary/20" : "bg-brand-bg text-brand-muted"}`}>
-                  <Icon className={`w-5 h-5 ${isActive ? "text-brand-primary" : ""}`} />
-                </div>
-                <span className="text-base">{item.label}</span>
-              </Link>
+              <li key={href}>
+                <Link
+                  href={href}
+                  onClick={() => setMoreOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-12 items-center gap-3 rounded-lg px-3 text-base transition-colors active:bg-brand-text/10 ${
+                    active ? "bg-brand-primary/10 font-semibold text-brand-primary" : "text-brand-text"
+                  }`}
+                >
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  {label}
+                </Link>
+              </li>
             );
           })}
-
-          <div className="h-px bg-brand-border my-2" />
-
-          <button
-            onClick={() => setIsLogoutConfirmOpen(true)}
-            className="flex items-center gap-4 px-4 py-3 rounded-xl text-brand-danger hover:bg-brand-danger/10 transition-colors active:scale-95 min-h-[52px]"
-          >
-            <div className="w-10 h-10 rounded-full bg-brand-danger/10 flex items-center justify-center shrink-0">
-              <LogOut className="w-5 h-5" />
-            </div>
-            <span className="text-base font-medium">Logout</span>
-          </button>
-        </div>
+        </ul>
+        <button
+          type="button"
+          onClick={() => setConfirmLogout(true)}
+          className="mt-3 flex min-h-12 w-full items-center gap-3 border-t border-brand-border px-3 pt-3 text-base text-brand-danger"
+        >
+          <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+          Keluar
+        </button>
       </Modal>
 
       <ConfirmModal
-        isOpen={isLogoutConfirmOpen}
-        onClose={() => setIsLogoutConfirmOpen(false)}
+        isOpen={confirmLogout}
+        onClose={() => setConfirmLogout(false)}
         onConfirm={async () => {
-          setIsLoggingOut(true);
+          setLoggingOut(true);
           try {
-            await fetch("/api/auth/logout", { method: "POST" });
-            setIsLogoutConfirmOpen(false);
-            setIsMoreOpen(false);
-            router.push("/login");
+            await logout();
           } finally {
-            setIsLoggingOut(false);
+            setLoggingOut(false);
           }
         }}
-        title="Keluar dari Akun"
-        description="Apakah Anda yakin ingin keluar dari sesi dashboard ini?"
-        confirmText="Logout"
-        variant="danger"
-        loading={isLoggingOut}
+        title="Keluar dari akun?"
+        description="Anda perlu memasukkan email dan kata sandi lagi untuk membuka ruang kerja ini."
+        confirmText="Keluar"
+        variant="primary"
+        loading={loggingOut}
       />
     </div>
   );

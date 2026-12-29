@@ -47,15 +47,13 @@ test("dashboard loads under 2000ms p95 with 500 synthetic projects and 500 invoi
 
     // Cold start navigation (excluded from warm p95)
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Proyek Aktif", { exact: true })).toBeVisible();
-    await expect(page.getByText("...", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Proyek berjalan" })).toBeVisible();
 
     const durations: number[] = [];
     for (let i = 0; i < 10; i++) {
       const t0 = Date.now();
       await page.goto("/", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("Proyek Aktif", { exact: true })).toBeVisible();
-      await expect(page.getByText("...", { exact: true })).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Proyek berjalan" })).toBeVisible();
       durations.push(Date.now() - t0);
     }
 

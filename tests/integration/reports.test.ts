@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../../lib/db/prisma";
 import { recordPayment, voidPayment } from "../../lib/services/invoice/payment";
-import { getPeriodReport, getWibMonthRange, getWibYearRange } from "../../lib/services/finance/reports";
+import { getPeriodReport, getWibMonthRange } from "../../lib/services/finance/reports";
 import { assertTestDatabase } from "../helpers/database";
 
 test("period report respects WIB boundaries, separates IDR/USD, and reflects cancellations", async () => {

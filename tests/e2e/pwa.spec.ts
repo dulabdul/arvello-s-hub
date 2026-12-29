@@ -14,7 +14,7 @@ test("new service worker removes old private caches and never stores dashboard H
   await page.goto("/");
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await page.reload();
-  await expect(page.getByText("Dashboard Utama",{exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{level:1,name:"Hari ini"})).toBeVisible();
   expect((await context.request.post("/api/auth/logout")).ok()).toBeTruthy();
   await page.reload();
   await expect(page).toHaveURL("/login");
@@ -42,8 +42,8 @@ test("sidebar leaves the heading visible after collapse and expansion", async ({
       for (const expanded of [false,true]) {
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-expanded",String(expanded));
-        await expect(page.locator("aside a svg").first()).toHaveCSS("width","68px");
-        const visible = await page.locator("main header h2").evaluate(heading => {
+        await expect(page.locator("aside a svg").first()).toHaveCSS("width","44px");
+        const visible = await page.locator("main header h1").evaluate(heading => {
           const rect = heading.getBoundingClientRect();
           const edge = document.querySelector("aside")!.getBoundingClientRect().right;
           return rect.left >= edge + 16 && heading.scrollWidth <= heading.clientWidth + 1 &&

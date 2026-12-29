@@ -10,6 +10,8 @@ const projectSchema = z.object({
   status: z.enum(["LEAD", "NEGOTIATION", "IN_PROGRESS", "REVIEW", "COMPLETED", "CANCELLED"]).default("LEAD"),
   contractType: z.enum(["FIXED", "HOURLY"]).default("FIXED"),
   value: z.number().nonnegative().default(0),
+  currency: z.enum(["IDR", "USD"]).default("IDR"),
+  hourlyRate: z.number().positive().optional().nullable(),
   startDate: z.string().optional().nullable(),
   deadline: z.string().optional().nullable(),
 });
@@ -28,10 +30,11 @@ export async function GET(request: Request) {
         value: true,
         currency: true,
         status: true,
+        client: { select: { name: true } },
       },
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(projects);
+    return NextResponse.json(projects.map(({ client, ...project }) => ({ ...project, clientName: client.name })));
   }
 
   const rows = await prisma.$queryRaw<
@@ -43,6 +46,7 @@ export async function GET(request: Request) {
       status: string;
       contractType: string;
       value: number;
+      hourlyRate: number | null;
       currency: string;
       proposalId: string | null;
       isPublished: boolean;
@@ -85,7 +89,7 @@ export async function GET(request: Request) {
     )
     SELECT
       pr."id", pr."clientId", pr."name", pr."description", pr."status",
-      pr."contractType", pr."value", pr."currency", pr."proposalId",
+      pr."contractType", pr."value", pr."hourlyRate", pr."currency", pr."proposalId",
       pr."isPublished", pr."publicSummary", pr."stack", pr."caseStudy",
       pr."demoUrl", pr."repoUrl", pr."startDate", pr."deadline",
       pr."createdAt", pr."updatedAt",
@@ -137,6 +141,7 @@ export async function POST(request: Request) {
         ...validated,
         startDate: validated.startDate ? new Date(validated.startDate) : null,
         deadline: validated.deadline ? new Date(validated.deadline) : null,
+        hourlyRate: validated.contractType === "HOURLY" ? validated.hourlyRate : null,
       },
       include: { client: true }
     });

@@ -1,94 +1,80 @@
 "use client";
 
-import React from "react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatCurrency } from "@/lib/services/invoice/calculator";
 
-type ChartData = {
-  name: string;
-  income: number;
-  expense: number;
-  netProfit: number;
-};
+const SERIES = [
+  { key: "income", label: "Masuk", color: "var(--chart-in)" },
+  { key: "expense", label: "Keluar", color: "var(--chart-out)" },
+] as const;
 
 interface FinancialChartProps {
-  data: ChartData[];
+  data: { name: string; income: number; expense: number }[];
+  currency: string;
 }
 
-export function FinancialChart({ data }: FinancialChartProps) {
-  const colorSuccess = "var(--color-primary)";
-  const colorDanger = "#C53030"; // Muted Red
-  const colorInfo = "#60A5FA";
+export function FinancialChart({ data, currency }: FinancialChartProps) {
+  const compact = new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 });
+  const tick = { fill: "var(--color-text-secondary)", fontSize: 12 };
 
   return (
-    <div className="w-full max-w-full h-72 sm:h-80 overflow-hidden">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={data}
-          margin={{
-            top: 20,
-            right: 10,
-            left: -15,
-            bottom: 5,
-          }}
-        >
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="opacity-10" />
-          <XAxis 
-            dataKey="name" 
-            axisLine={false} 
-            tickLine={false} 
-            tick={{ fill: "currentColor", fontSize: 11, opacity: 0.6 }} 
-            dy={10} 
-          />
-          <YAxis 
-            axisLine={false} 
-            tickLine={false} 
-            tick={{ fill: "currentColor", fontSize: 11, opacity: 0.6 }} 
-            tickFormatter={(value) => `${value / 1000000}M`}
-            width={45}
-          />
-          <Tooltip 
-            formatter={(value: any) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value) || 0)}
-            contentStyle={{ borderRadius: "8px", border: "1px solid rgba(113, 128, 150, 0.2)", background: "var(--color-bg)", color: "var(--color-text-primary)", boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)" }}
-            itemStyle={{ fontSize: "14px", fontWeight: "600" }}
-          />
-          <Line 
-            type="monotone" 
-            dataKey="income" 
-            name="Pemasukan" 
-            stroke={colorSuccess} 
-            strokeWidth={3} 
-            dot={false}
-            activeDot={{ r: 6, fill: colorSuccess, stroke: "#fff", strokeWidth: 2 }} 
-          />
-          <Line 
-            type="monotone" 
-            dataKey="expense" 
-            name="Pengeluaran" 
-            stroke={colorDanger} 
-            strokeWidth={3} 
-            dot={false}
-            activeDot={{ r: 6, fill: colorDanger, stroke: "#fff", strokeWidth: 2 }} 
-          />
-          <Line 
-            type="monotone" 
-            dataKey="netProfit" 
-            name="Profit Bersih" 
-            stroke={colorInfo}
-            strokeDasharray="6 4"
-            strokeWidth={3} 
-            dot={false}
-            activeDot={{ r: 6, fill: colorInfo, stroke: "#fff", strokeWidth: 2 }} 
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <figure>
+      <ul className="mb-3 flex gap-4 text-sm text-brand-muted">
+        {SERIES.map((series) => (
+          <li key={series.key} className="flex items-center gap-2">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: series.color }} />
+            {series.label}
+          </li>
+        ))}
+      </ul>
+      <div className="h-64 w-full" aria-hidden="true">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} barGap={2} margin={{ top: 4, right: 0, left: 0, bottom: 0 }} accessibilityLayer={false}>
+            <CartesianGrid vertical={false} stroke="var(--color-border)" />
+            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={tick} minTickGap={8} />
+            <YAxis axisLine={false} tickLine={false} tick={tick} width={56} tickFormatter={(value: number) => compact.format(value)} />
+            <Tooltip
+              cursor={{ fill: "var(--color-text-primary)", fillOpacity: 0.05 }}
+              isAnimationActive={false}
+              content={({ active, payload, label }) =>
+                active && payload?.length ? (
+                  <div className="rounded-lg border border-brand-border bg-brand-surface p-3 text-sm shadow-lg">
+                    <p className="mb-1 font-semibold text-brand-text">{label}</p>
+                    {SERIES.map((series) => (
+                      <p key={series.key} className="flex items-center gap-2 tabular-nums text-brand-text">
+                        <span className="h-2.5 w-2.5 rounded-sm" style={{ background: series.color }} />
+                        {series.label} {formatCurrency(Number(payload.find((item) => item.dataKey === series.key)?.value ?? 0), currency)}
+                      </p>
+                    ))}
+                  </div>
+                ) : null
+              }
+            />
+            {SERIES.map((series) => (
+              <Bar key={series.key} dataKey={series.key} fill={series.color} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only">
+        <caption>Uang masuk dan keluar per bulan</caption>
+        <thead>
+          <tr>
+            <th scope="col">Bulan</th>
+            <th scope="col">Masuk</th>
+            <th scope="col">Keluar</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((row) => (
+            <tr key={row.name}>
+              <th scope="row">{row.name}</th>
+              <td>{formatCurrency(row.income, currency)}</td>
+              <td>{formatCurrency(row.expense, currency)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
   );
 }

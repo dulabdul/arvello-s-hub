@@ -14,7 +14,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     });
 
     if (!domain) {
-      return NextResponse.json({ error: "Domain not found" }, { status: 404 });
+      return NextResponse.json({ error: "Domain tidak ditemukan." }, { status: 404 });
     }
 
     if (domain.zoneId) {
@@ -42,9 +42,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting domain:", error);
-    return NextResponse.json({ error: error.message || "Failed to delete domain" }, { status: 500 });
+    return NextResponse.json({ error: "Domain gagal dihapus." }, { status: 500 });
   }
 }
 
@@ -54,20 +54,21 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const { id } = await params;
     const body = await req.json();
-    const { registrar, expiresAt } = body;
+    const { registrar, expiresAt, projectId } = body;
 
     const updated = await prisma.domain.update({
       where: { id },
       data: {
-        registrar: registrar !== undefined ? registrar : undefined,
+        registrar,
+        projectId: projectId === undefined ? undefined : projectId || null,
         expiresAt: expiresAt !== undefined ? (expiresAt ? new Date(expiresAt) : null) : undefined,
       }
     });
 
     return NextResponse.json(updated);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error updating domain:", error);
-    return NextResponse.json({ error: error.message || "Gagal memperbarui domain" }, { status: 500 });
+    return NextResponse.json({ error: "Domain gagal diperbarui." }, { status: 500 });
   }
 }
 

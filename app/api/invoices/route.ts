@@ -1,28 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { createInvoiceSchema } from "@/lib/services/invoice/input";
 import { createInvoice } from "@/lib/services/invoice/payment";
 import { computeEnrichedBalance } from "@/lib/services/invoice/balanceQuery";
 import { invoiceResponse, paymentFailure } from "@/lib/services/invoice/response";
-
-const itemSchema = z.object({
-  id: z.string(),
-  description: z.string().min(1, "Deskripsi item wajib diisi"),
-  quantity: z.number().positive(),
-  rate: z.number().nonnegative(),
-});
-
-const invoiceSchema = z.object({
-  clientId: z.string().min(1, "Klien wajib dipilih"),
-  projectId: z.string().min(1, "Proyek wajib dipilih"),
-  dueDate: z.string().date("Periksa tanggal jatuh tempo.").pipe(z.coerce.date()),
-  currency: z.enum(["IDR", "USD"]).default("IDR"),
-  tax: z.number().nonnegative().default(0),
-  discount: z.number().nonnegative().default(0),
-  items: z.array(itemSchema).min(1, "Minimal 1 item invoice"),
-  status: z.enum(["DRAFT", "SENT", "UNPAID", "PAID", "OVERDUE"]).default("UNPAID"),
-});
 
 export async function GET(request: Request) {
   const denied = await requireSession(request);
@@ -50,6 +32,7 @@ export async function GET(request: Request) {
         clientName: string;
         clientCompany: string | null;
         clientEmail: string | null;
+        clientPhone: string | null;
         projectName: string;
         rawPaidAmount: number;
       }>
@@ -70,6 +53,7 @@ export async function GET(request: Request) {
         c."name" AS "clientName",
         c."company" AS "clientCompany",
         c."email" AS "clientEmail",
+        c."phone" AS "clientPhone",
         p."name" AS "projectName",
         COALESCE(ip.paid, 0)::double precision AS "rawPaidAmount"
       FROM "Invoice" i
@@ -81,7 +65,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       rows.map((r) => {
-        const { rawPaidAmount, clientName, clientCompany, clientEmail, projectName, ...inv } = r;
+        const { rawPaidAmount, clientName, clientCompany, clientEmail, clientPhone, projectName, ...inv } = r;
         const bal = computeEnrichedBalance(
           inv,
           rawPaidAmount > 0 ? [{ amount: Number(rawPaidAmount), currency: inv.currency }] : [],
@@ -92,6 +76,7 @@ export async function GET(request: Request) {
           clientName,
           clientCompany,
           clientEmail,
+          clientPhone,
           projectName,
           dueDate: new Date(inv.dueDate).toISOString().split("T")[0],
           paidAt: inv.paidAt ? new Date(inv.paidAt).toISOString().split("T")[0] : null,
@@ -111,7 +96,7 @@ export async function POST(request: Request) {
   const denied = await requireSession(request);
   if (denied) return denied;
   try {
-    const invoice = await createInvoice(invoiceSchema.parse(await request.json()));
+    const invoice = await createInvoice(createInvoiceSchema.parse(await request.json()));
     return NextResponse.json(invoiceResponse(invoice), { status: 201 });
   } catch (error) {
     return paymentFailure(error);

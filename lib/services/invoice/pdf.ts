@@ -1,7 +1,11 @@
-import jsPDF from "jspdf";
+import type { jsPDF } from "jspdf";
+import type { BusinessProfile } from "@/lib/business";
+import { formatDate } from "@/lib/dates";
+import { ArvelloDocument, CONTENT_WIDTH, MARGIN, PDF_COLOR } from "@/lib/pdf/document";
+import { INVOICE_STATUS_MAP, type InvoiceStatus } from "@/types/status";
+import { BCA_LOGO, JAGO_LOGO } from "../../constants/banks";
 import { formatCurrency, InvoiceItem } from "./calculator";
 import { Balance, minorToAmount } from "./balance";
-import { BCA_LOGO, JAGO_LOGO } from "../../constants/banks";
 
 export interface InvoicePaymentLine {
   receivedOn: string;
@@ -17,7 +21,7 @@ export function invoicePaymentSummary(balance: Balance, currency: string) {
   };
 }
 
-interface InvoicePDFData {
+export interface InvoicePDFData {
   number: string;
   clientName: string;
   clientCompany?: string | null;
@@ -35,235 +39,144 @@ interface InvoicePDFData {
   paidAmount?: number;
   remainingAmount?: number;
   payments?: InvoicePaymentLine[];
+  business?: BusinessProfile;
+}
+
+const BANK_LOGOS = [
+  // The BCA file has wide transparent padding, so it is drawn larger and pulled back to the margin.
+  { match: /\bbca\b/i, data: BCA_LOGO, width: 54, height: 40.7, offset: 2 },
+  { match: /\bjago\b/i, data: JAGO_LOGO, width: 38, height: 16, offset: 0 },
+];
+
+/** Contacts saved with only a phone number read badly on a document, so the company name leads. */
+function recipient({ clientName, clientCompany }: InvoicePDFData) {
+  const onlyPhone = /^[\d\s+()-]+$/.test(clientName.trim());
+  if (onlyPhone && clientCompany) return { name: clientCompany, company: null };
+  return { name: clientName, company: clientCompany && clientCompany !== clientName ? clientCompany : null };
+}
+
+function drawBankAccounts(pdf: ArvelloDocument) {
+  const { bankAccounts, invoiceNote } = pdf.business;
+  if (bankAccounts.length > 0) {
+    pdf.heading("Pembayaran", 74);
+    const width = CONTENT_WIDTH / 2;
+    for (let index = 0; index < bankAccounts.length; index += 2) {
+      pdf.ensure(54);
+      bankAccounts.slice(index, index + 2).forEach((account, column) => {
+        const x = MARGIN + column * width;
+        const logo = BANK_LOGOS.find(({ match }) => match.test(account.bank));
+        if (logo) {
+          pdf.doc.addImage(logo.data, "PNG", x - logo.offset, pdf.y + 8 - logo.height / 2, logo.width, logo.height);
+        } else {
+          pdf.text(account.bank, x, pdf.y + 12, { role: "strong", size: 10, width: width - 16 });
+        }
+        pdf.text(account.number, x, pdf.y + 33, { role: "strong", size: 12, width: width - 16 });
+        pdf.text(`a.n. ${account.holder}`, x, pdf.y + 46, { size: 9, color: PDF_COLOR.muted, width: width - 16 });
+      });
+      pdf.y += 58;
+    }
+  }
+  if (invoiceNote) pdf.paragraph(invoiceNote, 9.5);
 }
 
 export function generateInvoicePDF(data: InvoicePDFData): jsPDF {
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
+  const money = (amount: number) => formatCurrency(amount, data.currency);
+  const pdf = new ArvelloDocument("Invoice", data.number, data.business);
+  const paid = data.paidAmount ?? 0;
+  const remaining = data.remainingAmount ?? (data.status === "PAID" ? 0 : data.total);
+  const settled = data.status === "PAID" || (paid > 0 && remaining <= 0);
+  const status = INVOICE_STATUS_MAP[data.status as InvoiceStatus]?.label ?? data.status;
+
+  pdf.header({
+    title: "Invoice",
+    subtitle: data.number,
+    meta: [
+      { label: "Tanggal terbit", value: formatDate(data.date, "long") },
+      { label: "Jatuh tempo", value: formatDate(data.dueDate, "long") },
+      { label: "Status", value: !settled && paid > 0 ? "Dibayar sebagian" : status },
+    ],
   });
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
+  const top = pdf.y;
+  const client = recipient(data);
+  pdf.text("Untuk", MARGIN, top, { size: 8.5, color: PDF_COLOR.muted });
+  let left = top + 17;
+  left += pdf.text(client.name, MARGIN, left, { role: "strong", size: 13, width: 250, leading: 17 });
+  if (client.company) left += pdf.text(client.company, MARGIN, left, { width: 250 });
+  if (data.clientEmail) left += pdf.text(data.clientEmail, MARGIN, left, { color: PDF_COLOR.muted, width: 250 });
+  left += 3;
+  left += pdf.text(`Proyek: ${data.projectName}`, MARGIN, left, { color: PDF_COLOR.muted, width: 250 });
 
-  // Minimalist Off-White Background
-  doc.setFillColor(249, 249, 246);
-  doc.rect(0, 0, pageWidth, pageHeight, "F");
-
-  let currentY = 30;
-
-  // Header: ARVELLO CREATIVE
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(36);
-  doc.setTextColor(17, 17, 17); // Dark Charcoal
-  doc.text("ARVELLO CREATIVE", 20, currentY);
-
-  currentY += 10;
-
-  // Contact Info
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.text("+6289675293838        HELLO@ARVELLOCREATIVE.COM        ARVELLOCREATIVE.COM", 20, currentY);
-
-  currentY += 30;
-
-  // INVOICE Title
-  doc.setFontSize(18);
-  doc.text("INVOICE", 20, currentY);
-
-  currentY += 8;
-
-  // Left: Date & No
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(`${data.date}`, 20, currentY);
-  currentY += 5;
-  doc.text(`No. ${data.number}`, 20, currentY);
-
-  // Right: Billing to
-  doc.text("Billing to", pageWidth - 20, currentY - 5, { align: "right" });
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-
-  // If clientName is basically a phone number (no letters) and we have a company name, use the company name instead.
-  const hasLetters = /[a-zA-Z]/.test(data.clientName);
-  let primaryName = data.clientName;
-  let secondaryName = data.clientCompany;
-
-  if (!hasLetters && data.clientCompany) {
-    primaryName = data.clientCompany;
-    secondaryName = null; // Don't show company name twice if we used it as primary
-  }
-
-  doc.text(primaryName, pageWidth - 20, currentY, { align: "right" });
-  if (secondaryName) {
-    currentY += 5;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(secondaryName, pageWidth - 20, currentY, { align: "right" });
-  }
-  if (data.clientEmail) {
-    currentY += 5;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text(data.clientEmail, pageWidth - 20, currentY, { align: "right" });
-  }
-
-  currentY += 25;
-
-  // Table Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("SERVICES", 20, currentY);
-  doc.text("PRICE", pageWidth - 80, currentY, { align: "center" });
-  doc.text("QUANTITY", pageWidth - 50, currentY, { align: "center" });
-  doc.text("TOTAL", pageWidth - 20, currentY, { align: "right" });
-
-  currentY += 5;
-  doc.setDrawColor(17, 17, 17);
-  doc.setLineWidth(0.5);
-  doc.line(20, currentY, pageWidth - 20, currentY);
-
-  currentY += 8;
-
-  // Table Items
-  doc.setFont("helvetica", "normal");
-  data.items.forEach((item) => {
-    doc.text(item.description || "-", 20, currentY);
-    doc.text(formatCurrency(item.rate, data.currency), pageWidth - 80, currentY, { align: "center" });
-    doc.text(String(item.quantity || 1), pageWidth - 50, currentY, { align: "center" });
-    doc.text(formatCurrency(item.amount, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-    currentY += 5;
-    doc.line(20, currentY, pageWidth - 20, currentY);
-    currentY += 8;
+  const right = MARGIN + CONTENT_WIDTH;
+  pdf.text(settled ? "Lunas, total dibayar" : "Yang perlu dibayar", right, top, {
+    size: 8.5,
+    color: PDF_COLOR.muted,
+    align: "right",
   });
-
-  const calculatedTax = data.tax;
-  const finalTotal = data.subtotal - data.discount + calculatedTax;
-
-  // Totals Section (Right aligned)
-  const summaryLeft = pageWidth - 80;
-
-  doc.setFont("helvetica", "bold");
-  doc.text("SUBTOTAL", summaryLeft, currentY);
-  doc.setFont("helvetica", "normal");
-  doc.text(formatCurrency(data.subtotal, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-  if (data.discount > 0) {
-    currentY += 7;
-    doc.setFont("helvetica", "bold");
-    doc.text("DISCOUNT", summaryLeft, currentY);
-    doc.setFont("helvetica", "normal");
-    doc.text(`-${formatCurrency(data.discount, data.currency)}`, pageWidth - 20, currentY, { align: "right" });
+  pdf.text(money(settled ? data.total : remaining), right, top + 28, {
+    role: "display",
+    size: 25,
+    color: PDF_COLOR.cobalt,
+    align: "right",
+    width: 240,
+  });
+  if (!settled) {
+    pdf.text(`sebelum ${formatDate(data.dueDate, "long")}`, right, top + 46, {
+      color: PDF_COLOR.muted,
+      align: "right",
+      width: 240,
+    });
   }
 
-  if (calculatedTax > 0) {
-    currentY += 7;
-    doc.setFont("helvetica", "bold");
-    doc.text("TAXES", summaryLeft, currentY);
-    doc.setFont("helvetica", "normal");
-    doc.text(formatCurrency(calculatedTax, data.currency), pageWidth - 20, currentY, { align: "right" });
+  pdf.y = Math.max(left, top + 58) + 14;
+  pdf.table(
+    [
+      { label: "Deskripsi", width: 251 },
+      { label: "Jumlah", width: 48, align: "right" },
+      { label: "Tarif", width: 100, align: "right" },
+      { label: "Total", width: 100.28, align: "right" },
+    ],
+    data.items.map((item) => [
+      { text: item.description },
+      { text: item.quantity.toLocaleString("id-ID") },
+      { text: money(item.rate) },
+      { text: money(item.quantity * item.rate), role: "strong" },
+    ]),
+  );
+
+  pdf.totals([
+    { label: "Subtotal", value: money(data.subtotal) },
+    ...(data.tax ? [{ label: "Pajak", value: money(data.tax) }] : []),
+    ...(data.discount ? [{ label: "Diskon", value: `-${money(data.discount)}` }] : []),
+    { label: "Total", value: money(data.total), emphasis: paid === 0 || settled },
+    ...(paid > 0 && !settled
+      ? [
+          { label: "Sudah diterima", value: `-${money(paid)}` },
+          { label: "Sisa tagihan", value: money(remaining), emphasis: true },
+        ]
+      : []),
+  ]);
+  pdf.y += 18;
+
+  if (data.payments?.length) {
+    pdf.heading("Pembayaran yang sudah diterima");
+    pdf.table(
+      [
+        { label: "Tanggal", width: 120 },
+        { label: "Keterangan", width: 259 },
+        { label: "Nominal", width: 120.28, align: "right" },
+      ],
+      data.payments.map((payment) => [
+        { text: formatDate(payment.receivedOn) },
+        { text: payment.label },
+        { text: money(payment.amount), role: "strong" },
+      ]),
+    );
+    pdf.y += 16;
   }
 
-  currentY += 5;
-  doc.line(summaryLeft, currentY, pageWidth - 20, currentY);
+  if (settled) pdf.paragraph("Tagihan ini sudah lunas. Terima kasih atas pembayarannya.", 10);
+  else drawBankAccounts(pdf);
 
-  if (data.paidAmount !== undefined && data.paidAmount > 0) {
-    currentY += 7;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text("SUDAH DITERIMA", summaryLeft, currentY);
-    doc.text(formatCurrency(data.paidAmount, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-    currentY += 6;
-    doc.setFont("helvetica", "bold");
-    doc.text("SISA TAGIHAN", summaryLeft, currentY);
-    const remaining = data.remainingAmount ?? Math.max(0, finalTotal - data.paidAmount);
-    doc.text(formatCurrency(remaining, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-    if (data.payments && data.payments.length > 0) {
-      currentY += 8;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      for (const p of data.payments) {
-        doc.text(
-          `${p.receivedOn}  ${p.label}: ${formatCurrency(p.amount, data.currency)}`,
-          summaryLeft,
-          currentY,
-        );
-        currentY += 5;
-      }
-    }
-  }
-
-  currentY += 7;
-  doc.setFont("helvetica", "bold");
-  doc.text("GRAND TOTAL", summaryLeft, currentY);
-  doc.text(formatCurrency(finalTotal, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-  currentY += 5;
-  doc.line(summaryLeft, currentY, pageWidth - 20, currentY);
-
-  if (data.paidAmount !== undefined && data.paidAmount > 0) {
-    currentY += 7;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text("SUDAH DITERIMA", summaryLeft, currentY);
-    doc.text(formatCurrency(data.paidAmount, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-    currentY += 6;
-    doc.setFont("helvetica", "bold");
-    doc.text("SISA TAGIHAN", summaryLeft, currentY);
-    const remaining = data.remainingAmount ?? Math.max(0, finalTotal - data.paidAmount);
-    doc.text(formatCurrency(remaining, data.currency), pageWidth - 20, currentY, { align: "right" });
-
-    if (data.payments && data.payments.length > 0) {
-      currentY += 8;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      for (const p of data.payments) {
-        doc.text(
-          `${p.receivedOn}  ${p.label}: ${formatCurrency(p.amount, data.currency)}`,
-          summaryLeft,
-          currentY,
-        );
-        currentY += 5;
-      }
-    }
-  }
-
-  // Payment Information
-  currentY += 30;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("PAYMENT INFORMATION", 20, currentY);
-
-  currentY += 10;
-
-  // BCA
-  doc.addImage(BCA_LOGO, "PNG", 20, currentY - 9, 18, 13.5);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text("8650439890 ABDUL RAHMAN", 42, currentY);
-
-  currentY += 12;
-
-  // JAGO
-  doc.addImage(JAGO_LOGO, "PNG", 20, currentY - 6, 18, 7.6);
-  doc.text("107414610604 ABDUL RAHMAN", 42, currentY);
-
-  currentY += 16;
-  doc.setFontSize(8);
-  doc.text("HARAP SELESAIKAN PEMBAYARAN KE ARVELLO CREATIVE", 20, currentY);
-  currentY += 4;
-  doc.text("TERIMA KASIH ATAS KERJASAMANYA!", 20, currentY);
-
-  // Thank You Cursive (simulated with Times Italic)
-  doc.setFont("times", "italic");
-  doc.setFontSize(36);
-  doc.text("Thank You", pageWidth - 20, currentY, { align: "right" });
-
-  return doc;
+  return pdf.finish();
 }

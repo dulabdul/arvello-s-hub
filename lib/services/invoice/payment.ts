@@ -1,3 +1,4 @@
+import type { DraftContent } from "./input";
 import { randomUUID } from "crypto";
 import { Invoice, InvoiceStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -5,7 +6,6 @@ import { prisma } from "@/lib/db/prisma";
 import { calculateSubtotal, calculateTotal, InvoiceItem } from "./calculator";
 import {
   Balance,
-  BalanceError,
   calculateBalance,
   classifyReceiptLabel,
   minorToAmount,
@@ -376,7 +376,33 @@ export function deleteInvoice(id: string): Promise<void> {
 
 const relations = { client: true, project: true } as const;
 
-export function createInvoice(input: {
+function priceItems(input: { items: Omit<InvoiceItem, "amount">[]; tax: number; discount: number }) {
+  const items = input.items.map((item) => ({ ...item, amount: item.quantity * item.rate }));
+  const subtotal = calculateSubtotal(items);
+  const total = calculateTotal(subtotal, input.tax, input.discount);
+  if (!Number.isFinite(total) || input.discount > subtotal + input.tax) {
+    throw new PaymentError(400, "Periksa jumlah, tarif, pajak, dan diskon.");
+  }
+  return { items, subtotal, total };
+}
+
+/** Published invoices keep their content, because the client may already hold a copy. */
+export function updateDraftInvoice(id: string, input: DraftContent) {
+  const { items, subtotal, total } = priceItems(input);
+  return atomic(async (tx) => {
+    const invoice = await lockInvoice(tx, id);
+    if (invoice.status !== "DRAFT") {
+      throw new PaymentError(409, "Hanya draf yang bisa diubah. Hapus invoice ini lalu buat yang baru.");
+    }
+    return tx.invoice.update({
+      where: { id },
+      data: { ...input, items, subtotal, total },
+      include: relations,
+    });
+  });
+}
+
+export interface CreateInvoiceInput {
   clientId: string;
   projectId: string;
   status: InvoiceStatus;
@@ -385,13 +411,17 @@ export function createInvoice(input: {
   currency: string;
   tax: number;
   discount: number;
-}) {
-  const items = input.items.map((item) => ({ ...item, amount: item.quantity * item.rate }));
-  const subtotal = calculateSubtotal(items);
-  const total = calculateTotal(subtotal, input.tax, input.discount);
-  if (!Number.isFinite(total) || input.discount > subtotal + input.tax) {
-    throw new PaymentError(400, "Periksa jumlah, tarif, pajak, dan diskon.");
-  }
+}
+
+/**
+ * `claimSource` runs in the same transaction as the insert, so a milestone, time entry,
+ * or schedule can never be billed twice: throwing there rolls the invoice back.
+ */
+export function createInvoice(
+  input: CreateInvoiceInput,
+  claimSource?: (tx: Tx, invoice: Invoice) => Promise<void>,
+) {
+  const { items, subtotal, total } = priceItems(input);
   const now = new Date();
   return atomic(async (tx) => {
     const project = await tx.project.findUnique({ where: { id: input.projectId } });
@@ -401,7 +431,7 @@ export function createInvoice(input: {
     if (project.clientId !== input.clientId) {
       throw new PaymentError(400, "Pilih proyek milik klien ini.");
     }
-    const prefix = `INV-${now.getFullYear()}-`;
+    const prefix = `INV-${formatWibDate(now).slice(0, 4)}-`;
     const [row] = await tx.$queryRaw<{ next: bigint }[]>`
       SELECT COALESCE(MAX(split_part(number, '-', 3)::bigint), 0) + 1 AS next
       FROM "Invoice" WHERE number ~ ${"^" + prefix + "[0-9]+$"}`;
@@ -419,6 +449,7 @@ export function createInvoice(input: {
       },
       include: relations,
     });
+    await claimSource?.(tx, invoice);
 
     if (input.status === "PAID") {
       const totalMinor = parseAmountToMinor(total, input.currency);

@@ -20,7 +20,7 @@ export async function GET(
     }
     console.error("Error fetching public proposal:", error);
     return NextResponse.json(
-      { error: "Failed to fetch proposal" },
+      { error: "Proposal gagal dimuat. Coba lagi." },
       { status: 500 },
     );
   }
@@ -35,7 +35,7 @@ export async function POST(
     const body = await req.json().catch(() => null);
     const parsed = proposalActionSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "Pilihan tidak dikenali." }, { status: 400 });
     }
 
     const status = await decideProposal(token, parsed.data.action);
@@ -46,7 +46,7 @@ export async function POST(
     }
     console.error("Error updating proposal status:", error);
     return NextResponse.json(
-      { error: "Failed to update proposal" },
+      { error: "Keputusan belum tersimpan. Coba lagi." },
       { status: 500 },
     );
   }

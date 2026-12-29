@@ -1,74 +1,50 @@
-import React from "react";
-import { Topbar } from "@/components/modules/Topbar";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BusinessProfileForm } from "@/components/modules/BusinessProfileForm";
 import { PublicProfileForm } from "@/components/modules/PublicProfileForm";
-import { Card, CardHeader } from "@/components/ui/Card";
-import { Database, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Topbar } from "@/components/modules/Topbar";
+
+export const metadata: Metadata = { title: "Pengaturan" };
+
+const SECTIONS = [
+  {
+    id: "usaha",
+    title: "Identitas usaha",
+    description: "Tampil di invoice, proposal, dan laporan PDF.",
+    form: <BusinessProfileForm />,
+  },
+  {
+    id: "portofolio",
+    title: "Profil portofolio",
+    description: "Tampil di halaman portofolio yang bisa dibuka siapa saja.",
+    form: <PublicProfileForm />,
+    link: { href: "/portfolio", label: "Buka halaman portofolio" },
+  },
+];
 
 export default function SettingsPage() {
   return (
-    <div className="flex flex-col min-h-screen">
-      <Topbar
-        title="Pengaturan Platform"
-        subtitle="Konfigurasi database Supabase dan preferensi command center"
-      />
-      <div className="p-4 sm:p-6 max-w-4xl mx-auto w-full space-y-4 sm:space-y-6">
-        {/* Supabase Connection Status Card */}
-        <Card>
-          <CardHeader
-            title="Koneksi Database Supabase"
-            subtitle="Status integrasi PostgreSQL via Prisma ORM"
-            action={
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Terkonfigurasi
-              </span>
-            }
-          />
-          <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-            <p>
-              Platform Freelancer Hub menggunakan <strong>PostgreSQL Supabase</strong> melalui connection pooling (Transaction Mode di port 6543) dan direct connection (port 5432) untuk skema migrasi Prisma.
-            </p>
-            <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-[11px] space-y-1">
-              <p className="text-slate-400"># Konfigurasi di file .env:</p>
-              <p className="text-indigo-600 dark:text-indigo-400">DATABASE_URL=&quot;postgresql://...:6543/postgres?pgbouncer=true&quot;</p>
-              <p className="text-indigo-600 dark:text-indigo-400">DIRECT_URL=&quot;postgresql://...:5432/postgres&quot;</p>
+    <div className="flex min-h-dvh flex-col">
+      <Topbar title="Pengaturan" />
+      <div className="mx-auto w-full max-w-5xl divide-y divide-brand-border px-4 @lg:px-6">
+        {SECTIONS.map((section) => (
+          <section key={section.id} aria-labelledby={section.id} className="grid gap-6 py-8 @4xl:grid-cols-[15rem_minmax(0,1fr)] @4xl:gap-10">
+            <div>
+              <h2 id={section.id} className="font-serif text-xl font-bold text-brand-text">{section.title}</h2>
+              <p className="mt-1 text-sm text-brand-muted">{section.description}</p>
+              {section.link && (
+                <Link
+                  href={section.link.href}
+                  target="_blank"
+                  className="mt-2 inline-flex min-h-11 items-center text-sm text-brand-primary underline underline-offset-4 md:min-h-0"
+                >
+                  {section.link.label}
+                </Link>
+              )}
             </div>
-          </div>
-        </Card>
-
-        {/* Public Portfolio Profile Editor */}
-        <PublicProfileForm />
-
-        {/* Security & Backup */}
-        <Card>
-          <CardHeader
-            title="Keamanan & Proteksi Data"
-            subtitle="Standar keamanan sesuai Development-Guidelines §7"
-          />
-          <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-800 dark:text-slate-200">
-                  Data Sensitif & Enkripsi
-                </p>
-                <p className="text-slate-500 mt-0.5">
-                  Kredensial database, API tokens Cloudflare (Fase 4), dan laporan finansial tidak pernah diekspos ke client bundle.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <Database className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-800 dark:text-slate-200">
-                  Cadangan Database (Backup)
-                </p>
-                <p className="text-slate-500 mt-0.5">
-                  Disarankan mengaktifkan fitur Point-in-Time Recovery (PITR) dan Daily Backups otomatis di dashboard proyek Supabase Anda.
-                </p>
-              </div>
-            </div>
-          </div>
-        </Card>
+            <div className="@container min-w-0">{section.form}</div>
+          </section>
+        ))}
       </div>
     </div>
   );

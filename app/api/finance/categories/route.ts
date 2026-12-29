@@ -12,7 +12,7 @@ export async function GET(request: Request) {
       : ["Layanan Dasar", "Hosting & Server", "Software & Lisensi", "Peralatan", "Lainnya"];
       
     return NextResponse.json({ categories });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ categories: ["Umum"] });
   }
 }
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, categories });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Gagal menyimpan kategori" }, { status: 500 });
   }
 }

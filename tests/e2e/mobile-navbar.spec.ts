@@ -11,7 +11,7 @@ test.describe("Mobile iPhone PWA Navbar & Safe-Area Clearance", () => {
       { url: baseURL!, name: sessionCookie, value: await encrypt({ user: { email: process.env.ADMIN_EMAIL! } }) },
     ]);
 
-    const routes = ["/", "/clients", "/projects", "/invoices", "/finance", "/proposals", "/domains", "/settings"];
+    const routes = ["/", "/clients", "/projects", "/invoices", "/finance", "/proposals", "/domains", "/recurring", "/settings"];
 
     for (const vp of [
       { width: 375, height: 667 },
@@ -21,6 +21,7 @@ test.describe("Mobile iPhone PWA Navbar & Safe-Area Clearance", () => {
       await page.setViewportSize(vp);
       for (const route of routes) {
         await page.goto(route);
+        await expect(page.locator("header h1")).toBeVisible();
         await page.evaluate(() => {
           document.documentElement.style.setProperty("--pwa-safe-top", "73px");
         });
@@ -28,12 +29,12 @@ test.describe("Mobile iPhone PWA Navbar & Safe-Area Clearance", () => {
 
         const audit = await page.evaluate(() => {
           const header = document.querySelector("header");
-          const h2 = header?.querySelector("h2");
-          if (!header || !h2) return null;
+          const title = header?.querySelector("h1");
+          if (!header || !title) return null;
           const hr = header.getBoundingClientRect();
-          const h2r = h2.getBoundingClientRect();
+          const titleRect = title.getBoundingClientRect();
           const hs = getComputedStyle(header);
-          const hit = document.elementFromPoint(h2r.left + 8, h2r.top + h2r.height / 2);
+          const hit = document.elementFromPoint(titleRect.left + 8, titleRect.top + titleRect.height / 2);
           const buttons = Array.from(header.querySelectorAll("button, a")).filter(
             (el) => getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0,
           );
@@ -45,10 +46,10 @@ test.describe("Mobile iPhone PWA Navbar & Safe-Area Clearance", () => {
             position: hs.position,
             headerTop: hr.top,
             headerHeight: hr.height,
-            h2Top: h2r.top,
-            h2Right: h2r.right,
-            h2Height: h2r.height,
-            h2HitVisible: Boolean(hit && (hit === h2 || h2.contains(hit))),
+            titleTop: titleRect.top,
+            titleRight: titleRect.right,
+            titleHeight: titleRect.height,
+            titleHitVisible: Boolean(hit && (hit === title || title.contains(hit))),
             actionRects,
             horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
           };
@@ -57,24 +58,24 @@ test.describe("Mobile iPhone PWA Navbar & Safe-Area Clearance", () => {
         expect(audit).not.toBeNull();
         expect(audit!.position).toBe("fixed");
         expect(audit!.headerTop).toBe(0);
-        expect(audit!.h2Top).toBeGreaterThanOrEqual(73);
-        expect(audit!.h2Height).toBeLessThanOrEqual(32);
-        expect(audit!.h2HitVisible).toBe(true);
+        expect(audit!.titleTop).toBeGreaterThanOrEqual(73);
+        expect(audit!.titleHeight).toBeLessThanOrEqual(32);
+        expect(audit!.titleHitVisible).toBe(true);
         expect(audit!.horizontalOverflow).toBe(false);
         for (const ar of audit!.actionRects) {
           expect(ar.top).toBeGreaterThanOrEqual(73);
           expect(ar.bottom).toBeLessThanOrEqual(audit!.headerHeight + 1);
-          expect(ar.left).toBeGreaterThanOrEqual(audit!.h2Right - 1);
+          expect(ar.left).toBeGreaterThanOrEqual(audit!.titleRight - 1);
         }
 
         await page.evaluate(() => window.scrollTo(0, 400));
         await page.waitForTimeout(50);
         const scrollAudit = await page.evaluate(() => ({
           headerTop: document.querySelector("header")?.getBoundingClientRect().top,
-          h2Top: document.querySelector("header h2")?.getBoundingClientRect().top,
+          titleTop: document.querySelector("header h1")?.getBoundingClientRect().top,
         }));
         expect(scrollAudit.headerTop).toBe(0);
-        expect(scrollAudit.h2Top).toBeGreaterThanOrEqual(73);
+        expect(scrollAudit.titleTop).toBeGreaterThanOrEqual(73);
       }
     }
   });

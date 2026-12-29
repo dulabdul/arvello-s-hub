@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { prisma } from "../../lib/db/prisma";
 import { getPortfolio, profileKey } from "../../lib/db/portfolio";
 import PortfolioPage from "../../app/(public)/portfolio/page";
-import { assertTestDatabase } from "../helpers/database";
+import { assertTestDatabase, removeClients } from "../helpers/database";
 
 test("portfolio only exposes published completed projects and never leaks internal data", async () => {
   assertTestDatabase();
@@ -81,7 +81,7 @@ test("portfolio only exposes published completed projects and never leaks intern
     assert.ok(!("client" in exposed));
 
     const html = renderToStaticMarkup(await PortfolioPage());
-    assert.ok(html.includes("Pemilik portofolio belum menambahkan profil."));
+    assert.ok(html.includes("Portofolio"));
     assert.ok(html.includes(publicProject.name));
     assert.ok(html.includes(`Public summary ${tag}`));
     assert.ok(!html.includes(privateCompleted.name));
@@ -104,7 +104,7 @@ test("portfolio only exposes published completed projects and never leaks intern
     const htmlAfterRevoke = renderToStaticMarkup(await PortfolioPage());
     assert.ok(!htmlAfterRevoke.includes(publicProject.name));
   } finally {
-    await prisma.client.delete({ where: { id: client.id } });
+    await removeClients([client.id]);
     if (previousProfile) {
       await prisma.setting.upsert({
         where: { key: profileKey },

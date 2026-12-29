@@ -1,50 +1,23 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
-import { AlertCircle, RefreshCw, LayoutDashboard } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 
-export default function DashboardError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    console.error("Dashboard caught an error:", error);
+    console.error("Dashboard error:", error);
   }, [error]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[70vh] px-4 text-center">
-      <div className="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 text-brand-danger rounded-full flex items-center justify-center mb-5">
-        <AlertCircle className="w-8 h-8" />
-      </div>
-      <h2 className="text-2xl font-bold font-serif text-brand-text mb-2">
-        Gagal Memuat Halaman
-      </h2>
-      <p className="text-sm text-brand-muted mb-6 max-w-md mx-auto leading-relaxed">
-        Terjadi kendala saat mengambil atau menampilkan data dashboard. Coba muat ulang halaman atau kembali ke ringkasan utama.
-      </p>
-
-      {error?.digest && (
-        <div className="bg-brand-surface px-3.5 py-2 rounded-lg mb-6 border border-brand-border">
-          <p className="text-xs font-mono text-brand-muted">
-            Kode Referensi: {error.digest}
-          </p>
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <Button onClick={() => reset()} variant="primary" icon={<RefreshCw className="w-4 h-4" />}>
-          Coba Lagi
-        </Button>
-        <Link href="/">
-          <Button variant="outline" icon={<LayoutDashboard className="w-4 h-4" />}>
-            Kembali ke Dashboard
-          </Button>
-        </Link>
+    <div role="alert" className="flex min-h-[70dvh] flex-col items-center justify-center px-4 text-center">
+      <h1 className="font-serif text-2xl font-bold text-brand-text">Halaman ini gagal dimuat</h1>
+      <p className="mt-2 max-w-md text-brand-muted">Data Anda tidak berubah. Muat ulang halaman ini, atau kembali ke halaman utama.</p>
+      {error.digest && <p className="mt-2 text-sm text-brand-muted">Kode kesalahan: {error.digest}</p>}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Button onClick={reset}>Muat ulang</Button>
+        <LinkButton href="/" variant="outline">
+          Ke halaman utama
+        </LinkButton>
       </div>
     </div>
   );

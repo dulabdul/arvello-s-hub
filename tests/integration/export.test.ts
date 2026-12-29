@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { prisma } from "../../lib/db/prisma";
 import { exportEntityData, serializeCsv } from "../../lib/services/export/serialize";
 import { GET as exportRoute } from "../../app/api/exports/[entity]/route";
-import { assertTestDatabase } from "../helpers/database";
+import { assertTestDatabase, removeClients } from "../helpers/database";
 
 test("data portability export handles clients, projects, invoices, transactions, CSV formula protection, multiline, Unicode, null dates, and unauthenticated denial", async () => {
   assertTestDatabase();
@@ -115,6 +115,6 @@ test("data portability export handles clients, projects, invoices, transactions,
 
     await prisma.transaction.delete({ where: { id: tx.id } });
   } finally {
-    await prisma.client.deleteMany({ where: { id: { in: clientIds } } });
+    await removeClients(clientIds);
   }
 });

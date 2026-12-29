@@ -1,58 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Users,
-  Briefcase,
-  Receipt,
-  Wallet,
-  FolderGit2,
-  Globe,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-  Plus
-} from "lucide-react";
+import { LogOut, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { readSidebarCollapsed, saveSidebarCollapsed, subscribeSidebar } from "@/lib/theme";
 import { TransactionModal } from "./TransactionModal";
-
-interface NavItem {
-  label: string;
-  href: string;
-  icon: React.ElementType;
-  badge?: string;
-}
-
-const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Klien", href: "/clients", icon: Users },
-  { label: "Proyek", href: "/projects", icon: Briefcase },
-  { label: "Invoice", href: "/invoices", icon: Receipt },
-  { label: "Keuangan", href: "/finance", icon: Wallet },
-  { label: "Proposal", href: "/proposals", icon: FolderGit2 },
-  { label: "Domain Cloudflare", href: "/domains", icon: Globe, },
-  { label: "Pengaturan", href: "/settings", icon: Settings },
-];
+import { NAV_GROUPS, isActivePath, logout } from "./navigation";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const toggleLabel = collapsed ? "Perluas menu samping" : "Ciutkan menu samping";
+  const rowLayout = collapsed ? "justify-center" : "gap-3 px-3";
 
   return (
-    <aside
-      className={`sticky top-0 hidden h-dvh min-w-0 flex-col overflow-hidden border-r border-brand-border bg-brand-surface md:flex ${collapsed ? "w-[88px]" : "w-64"}`}
-    >
-      <div className={`flex shrink-0 items-center border-b border-brand-border ${collapsed ? "flex-col pt-3" : "h-[76px] justify-between pl-4 pr-2"}`}>
-        <Link href="/" aria-label="Arvello Creative — Dashboard" className="flex items-center gap-2">
-          <svg viewBox="43 214 120 77" width="68" height="44" aria-hidden="true" className="shrink-0 overflow-hidden">
-            <image href="/logo.png" width="500" height="500" />
-          </svg>
+    <aside className="sticky top-0 hidden h-dvh w-60 min-w-0 flex-col overflow-hidden border-r border-brand-border bg-brand-surface md:flex [[data-sidebar=collapsed]_&]:w-[88px]">
+      <div
+        className={`flex shrink-0 items-center border-b border-brand-border ${
+          collapsed ? "flex-col pt-3" : "h-[72px] justify-between pl-3 pr-2"
+        }`}
+      >
+        <Link href="/" aria-label="Arvello Creative, buka halaman Hari ini" className="flex items-center gap-2.5 rounded-lg px-1">
+          <BrandMark />
           {!collapsed && (
-            <span aria-hidden="true" className="text-[20px] font-bold leading-[1.05] tracking-tight text-brand-text">
-              Arvello<br />Creative
+            <span aria-hidden="true" className="text-lg font-bold leading-[1.05] tracking-tight text-brand-text">
+              Arvello
+              <br />
+              Creative
             </span>
           )}
         </Link>
@@ -60,101 +39,98 @@ export function Sidebar() {
           type="button"
           aria-expanded={!collapsed}
           aria-controls="sidebar-links"
-          onClick={() => setCollapsed(value => !value)}
-          className="grid size-11 shrink-0 place-items-center rounded-lg text-brand-muted hover:text-brand-text hover:bg-brand-bg"
-          title={collapsed ? "Perluas Sidebar" : "Ciutkan Sidebar"}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => saveSidebarCollapsed(!collapsed)}
+          className="grid size-11 shrink-0 place-items-center rounded-lg text-brand-muted transition-colors hover:bg-brand-text/5 hover:text-brand-text active:bg-brand-text/10"
         >
-          {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+          {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Quick Action */}
-      <div className="px-3 pt-4 pb-2 [&>div:first-child]:w-full">
-        <TransactionModal 
-          customTrigger={
-            <button type="button" aria-label="Catat Transaksi" title="Catat Transaksi" className={`flex min-h-11 items-center ${collapsed ? "justify-center" : "justify-center gap-2"} w-full py-2.5 px-3 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-xl transition-all shadow-sm active:scale-95 border border-brand-primary/20`}>
-              <Plus className="w-4 h-4 shrink-0" strokeWidth={2.5} />
-              {!collapsed && <span className="text-sm font-semibold tracking-wide">Catat Transaksi</span>}
+      <div className="px-3 pb-1 pt-4">
+        <TransactionModal
+          trigger={(open) => (
+            <button
+              type="button"
+              onClick={open}
+              aria-label="Catat transaksi"
+              title={collapsed ? "Catat transaksi" : undefined}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-3 text-sm font-semibold text-brand-on-primary transition-colors hover:bg-brand-primary-dark active:bg-brand-primary-dark"
+            >
+              <Plus className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+              {!collapsed && <span>Catat transaksi</span>}
             </button>
-          }
+          )}
         />
       </div>
 
-      {/* Navigation Links */}
-      <nav id="sidebar-links" className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-label={item.label}
-              aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-all group relative min-h-[44px] ${isActive
-                  ? "bg-brand-primary/10 text-brand-primary-dark font-semibold border-l-4 border-brand-primary -ml-1 pl-3"
-                  : "text-brand-muted hover:text-brand-text hover:bg-brand-bg/50"
-                } ${collapsed ? "justify-center px-0" : ""}`}
-              title={collapsed ? item.label : undefined}
-            >
-              <Icon
-                className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-105 ${isActive ? "text-brand-primary" : "text-brand-muted group-hover:text-brand-text"
-                  }`}
-              />
-
-              {!collapsed && (
-                <div className="flex-1 flex items-center justify-between truncate">
-                  <span className="truncate">{item.label}</span>
-                  {item.badge && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-bg text-brand-muted font-medium">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-              )}
-            </Link>
-          );
-        })}
+      <nav id="sidebar-links" aria-label="Menu utama" className="flex-1 overflow-y-auto px-3 pb-3">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label ?? "utama"} className="pt-3">
+            {group.label &&
+              (collapsed ? (
+                <div className="mx-3 mb-2 border-t border-brand-border" aria-hidden="true" />
+              ) : (
+                <p className="px-3 pb-1 text-xs text-brand-muted">{group.label}</p>
+              ))}
+            <ul className="space-y-0.5">
+              {group.items.map(({ href, label, icon: Icon }) => {
+                const active = isActivePath(pathname, href);
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      aria-label={label}
+                      aria-current={active ? "page" : undefined}
+                      title={collapsed ? label : undefined}
+                      className={`flex min-h-11 items-center rounded-lg text-sm transition-colors ${rowLayout} ${
+                        active
+                          ? "bg-brand-primary/10 font-semibold text-brand-primary"
+                          : "font-medium text-brand-muted hover:bg-brand-text/5 hover:text-brand-text active:bg-brand-text/10"
+                      }`}
+                    >
+                      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={active ? 2.5 : 2} aria-hidden="true" />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
 
-      {/* User profile card */}
-      <div className="p-3 border-t border-brand-border shrink-0 flex flex-col gap-2">
-        <div
-          className={`flex items-center gap-3 p-2 rounded-lg bg-brand-bg/50 ${collapsed ? "justify-center p-1.5" : ""
-            }`}
-        >
-          <div className="w-8 h-8 rounded-full bg-brand-primary/20 text-brand-primary font-bold text-xs flex items-center justify-center shrink-0">
-            AD
-          </div>
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-brand-text truncate">
-                Admin
-              </p>
-              <p className="text-[10px] text-brand-muted truncate">Admin User</p>
-            </div>
-          )}
-        </div>
-
-        {/* Logout Button */}
+      <div className="shrink-0 border-t border-brand-border p-3">
         <button
-          onClick={async () => {
-            if (confirm("Yakin ingin keluar?")) {
-              await fetch("/api/auth/logout", { method: "POST" });
-              window.location.href = "/login";
-            }
-          }}
-          className={`flex items-center gap-3 min-h-11 p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors w-full ${collapsed ? "justify-center" : ""}`}
-          title="Logout"
+          type="button"
+          onClick={() => setConfirmLogout(true)}
+          aria-label="Keluar"
+          title={collapsed ? "Keluar" : undefined}
+          className={`flex min-h-11 w-full items-center rounded-lg text-sm font-medium text-brand-muted transition-colors hover:bg-brand-danger/10 hover:text-brand-danger active:bg-brand-danger/15 ${rowLayout}`}
         >
-          <LogOut className="w-4 h-4 shrink-0" />
-          {!collapsed && <span className="text-xs font-medium">Logout</span>}
+          <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Keluar</span>}
         </button>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmLogout}
+        onClose={() => setConfirmLogout(false)}
+        onConfirm={async () => {
+          setLoggingOut(true);
+          try {
+            await logout();
+          } finally {
+            setLoggingOut(false);
+          }
+        }}
+        title="Keluar dari akun?"
+        description="Anda perlu memasukkan email dan kata sandi lagi untuk membuka ruang kerja ini."
+        confirmText="Keluar"
+        variant="primary"
+        loading={loggingOut}
+      />
     </aside>
   );
 }

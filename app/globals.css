@@ -11,10 +11,14 @@
     --color-border: #E2E8F0;
     --color-text-primary: #222A36;
     --color-text-secondary: #475569;
-    --color-success: #0047AB;
-    --color-warning: #D97706;
-    --color-danger: #C53030;
+    --color-on-primary: #FFFFFF;
+    --color-success: #047857;
+    --color-warning: #9A4508;
+    --color-danger: #C22B2B;
+    --color-on-danger: #FFFFFF;
     --color-info: #E1EFFE;
+    --chart-in: #1C5CC8;
+    --chart-out: #D9772B;
     --pwa-safe-top: env(safe-area-inset-top, 0px);
   }
 
@@ -38,8 +42,17 @@
     --color-border: #2D3748;
     --color-text-primary: #F8FAFC;
     --color-text-secondary: #A0AEC0;
-    --color-primary: #3B82F6;
-    --color-primary-dark: #60A5FA;
+    --color-primary: #60A5FA;
+    --color-primary-dark: #93C5FD;
+    --color-on-primary: #0B1522;
+    --color-success: #34D399;
+    --color-warning: #FBBF24;
+    --color-danger: #FCA5A5;
+    --color-on-danger: #2A0B0B;
+    --color-info: #1D3352;
+    --chart-in: #3987E5;
+    --chart-out: #D9772B;
+    color-scheme: dark;
   }
 }
 
@@ -55,9 +68,52 @@
   --color-brand-warning: var(--color-warning);
   --color-brand-danger: var(--color-danger);
   --color-brand-info: var(--color-info);
+  --color-brand-on-primary: var(--color-on-primary);
+  --color-brand-on-danger: var(--color-on-danger);
+  --color-chart-in: var(--chart-in);
+  --color-chart-out: var(--chart-out);
 
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-playfair), Georgia, serif;
+
+  --animate-dialog-in: dialog-in 180ms ease-out;
+  --animate-backdrop-in: backdrop-in 180ms ease-out;
+  --animate-splash-out: splash-out 700ms ease-out forwards;
+
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes splash-out {
+    0%, 50% { opacity: 1; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+  @keyframes backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@layer base {
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(input[type="checkbox"], input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  [role="option"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
 
 html {
@@ -83,9 +139,20 @@ button, a, input, select, textarea {
 }
 
 /* High-contrast visible keyboard focus indicator (WCAG 2.4.7 / antislop-human R-32) */
-:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+:where(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer utilities {

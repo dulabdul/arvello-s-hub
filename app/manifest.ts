@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
+import { BRAND } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Freelancer Hub — Personal Command Center",
-    short_name: "Freelancer Hub",
-    description: "Platform web personal untuk mengelola klien, proyek, invoice, keuangan, dan domain.",
+    name: BRAND.name,
+    short_name: "Arvello",
+    description: BRAND.appDescription,
     start_url: "/",
     display: "standalone",
     background_color: "#FFFFFF",

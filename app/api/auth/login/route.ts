@@ -15,7 +15,7 @@ export async function POST(request: Request) {
         !timingSafeEqual(digest(body.password), digest(admin.password)) ||
         body.email !== admin.email) {
       return NextResponse.json(
-        { success: false, error: "Email atau password salah" },
+        { success: false, error: "Email atau kata sandi salah" },
         { status: 401 },
       );
     }

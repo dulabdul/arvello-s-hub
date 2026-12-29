@@ -1,6 +1,3 @@
-import { jsPDF } from "jspdf";
-import { formatCurrency } from "@/lib/services/invoice/calculator";
-
 export type ReportTransactionRow = {
   id?: string;
   date: Date | string;
@@ -17,11 +14,6 @@ export type ReportExportSummary = {
   totalExpense: number;
   netProfit: number;
   transactions: ReportTransactionRow[];
-};
-
-export type ReportPdfInput = ReportExportSummary & {
-  title: string;
-  periodLabel: string;
 };
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -128,67 +120,4 @@ export function buildReportCsv(report: ReportExportSummary): string {
     ].join(",");
   });
   return [header, ...rows].join("\n");
-}
-
-export function buildReportPdfBytes(input: ReportPdfInput): Uint8Array {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 40;
-  let y = 48;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text(input.title, margin, y);
-  y += 20;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(`Periode: ${input.periodLabel}  |  Mata Uang: ${input.currency}`, margin, y);
-  y += 22;
-
-  doc.setFont("helvetica", "bold");
-  doc.text(`Pemasukan: ${formatCurrency(input.totalIncome, input.currency)}`, margin, y);
-  doc.text(`Pengeluaran: ${formatCurrency(input.totalExpense, input.currency)}`, margin + 175, y);
-  doc.text(`Saldo Bersih: ${formatCurrency(input.netProfit, input.currency)}`, margin + 360, y);
-  y += 24;
-
-  const drawTableHeader = () => {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text("Tanggal", margin, y);
-    doc.text("Kategori", margin + 70, y);
-    doc.text("Keterangan", margin + 170, y);
-    doc.text("Tipe", margin + 370, y);
-    doc.text("Nominal", pageWidth - margin, y, { align: "right" });
-    y += 6;
-    doc.line(margin, y, pageWidth - margin, y);
-    y += 14;
-    doc.setFont("helvetica", "normal");
-  };
-
-  drawTableHeader();
-
-  if (input.transactions.length === 0) {
-    doc.text("Tidak ada transaksi pada periode ini.", margin, y);
-  } else {
-    for (const trx of input.transactions) {
-      const descLines = doc.splitTextToSize(trx.description || "-", 190) as string[];
-      const rowHeight = Math.max(14, descLines.length * 11 + 4);
-      if (y + rowHeight > pageHeight - margin) {
-        doc.addPage();
-        y = 48;
-        drawTableHeader();
-      }
-      doc.text(formatWibDate(trx.date), margin, y);
-      doc.text(doc.splitTextToSize(trx.category, 92)[0] ?? "", margin + 70, y);
-      doc.text(descLines, margin + 170, y);
-      doc.text(trx.type, margin + 370, y);
-      const formatted = `${trx.type === "EXPENSE" ? "-" : ""}${formatCurrency(trx.amount, trx.currency || input.currency)}`;
-      doc.text(formatted, pageWidth - margin, y, { align: "right" });
-      y += rowHeight;
-    }
-  }
-
-  return new Uint8Array(doc.output("arraybuffer"));
 }

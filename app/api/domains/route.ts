@@ -7,27 +7,14 @@ export async function GET(request: Request) {
   const denied = await requireSession(request);
   if (denied) return denied;
   try {
-    const rawDomains = await prisma.domain.findMany({
-      include: { project: { include: { client: true } } },
-      orderBy: { createdAt: "desc" }
+    const domains = await prisma.domain.findMany({
+      include: {
+        project: { select: { id: true, name: true, client: { select: { name: true, company: true } } } },
+        recurring: { select: { id: true } },
+      },
+      orderBy: { createdAt: "desc" },
     });
 
-    const domains = rawDomains.map((domain: any) => {
-      const project = domain.project;
-      return {
-        ...domain,
-        project: project ? {
-          name: project.name,
-          client: {
-            name: project.client.name,
-            company: project.client.company
-          }
-        } : { name: "Unknown Project", client: { name: "Unknown", company: null } }
-      };
-    });
-
-    // Optionally: Update status for domains that are PENDING by checking Cloudflare
-    // For MVP, we can do this on-demand or background, let's do a quick sync here
     for (const domain of domains) {
       if (domain.status === "PENDING" && domain.zoneId) {
         try {
@@ -48,7 +35,7 @@ export async function GET(request: Request) {
     return NextResponse.json(domains);
   } catch (error) {
     console.error("Error fetching domains:", error);
-    return NextResponse.json({ error: "Failed to fetch domains" }, { status: 500 });
+    return NextResponse.json({ error: "Daftar domain gagal dimuat." }, { status: 500 });
   }
 }
 
@@ -63,15 +50,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Nama domain wajib diisi" }, { status: 400 });
     }
 
-    // 1. Call Cloudflare API to create zone
     let zoneResult;
     try {
       zoneResult = await createZone(name);
-    } catch (cfError: any) {
-      return NextResponse.json({ error: cfError.message || "Gagal membuat zone di Cloudflare" }, { status: 400 });
+    } catch (cause) {
+      return NextResponse.json({ error: cause instanceof Error ? cause.message : "Cloudflare menolak domain ini." }, { status: 400 });
     }
 
-    // 2. Save to database
     const domain = await prisma.domain.create({
       data: {
         name: zoneResult.name,
@@ -86,6 +71,6 @@ export async function POST(req: Request) {
     return NextResponse.json(domain, { status: 201 });
   } catch (error) {
     console.error("Error adding domain:", error);
-    return NextResponse.json({ error: "Failed to add domain" }, { status: 500 });
+    return NextResponse.json({ error: "Domain gagal ditambahkan." }, { status: 500 });
   }
 }

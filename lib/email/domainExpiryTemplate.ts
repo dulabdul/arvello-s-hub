@@ -293,8 +293,8 @@ export function generateDomainExpiryDigestHtml(
                   </table>
 
                   <!-- Group Sections -->
-                  ${renderSection("Kritis — Segera Perpanjang", grouped.critical, "critical")}
-                  ${renderSection("Mendesak — Sisa Satu Pekan", grouped.urgent, "urgent")}
+                  ${renderSection("Kritis, segera perpanjang", grouped.critical, "critical")}
+                  ${renderSection("Mendesak, sisa satu pekan", grouped.urgent, "urgent")}
                   ${renderSection("Peringatan Dua Pekan", grouped.warning, "warning")}
                   ${renderSection("Pengingat Awal Satu Bulan", grouped.upcoming, "upcoming")}
 

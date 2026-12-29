@@ -73,6 +73,9 @@ model Project {
   status       ProjectStatus @default(LEAD)
   contractType ContractType  @default(FIXED)
   value        Float         @default(0)
+  hourlyRate   Float?        // Only used when contractType is HOURLY
+  timeEntries  TimeEntry[]
+  recurring    RecurringItem[]
   startDate    DateTime?
   deadline     DateTime?
   tasks        Task[]
@@ -90,8 +93,49 @@ model Task {
   title     String
   done      Boolean   @default(false)
   dueDate   DateTime?
+  amount    Float?    // Payment term that becomes a draft invoice when the milestone is done
+  invoiceId String?   @unique
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+}
+
+model TimeEntry {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  date      DateTime
+  minutes   Int
+  note      String?
+  invoiceId String?
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([projectId, date])
+  @@index([invoiceId])
+}
+
+// INCOME items become draft invoices, EXPENSE items are routine costs used in the cash flow projection.
+model RecurringItem {
+  id             String          @id @default(uuid())
+  type           TransactionType
+  title          String
+  amount         Float
+  currency       String          @default("IDR")
+  intervalMonths Int             @default(1)
+  nextDate       DateTime
+  dayOfMonth     Int // Keeps month-end schedules on the 31st after passing a short month
+  dueInDays      Int             @default(7)
+  category       String?
+  active         Boolean         @default(true)
+  projectId      String?
+  project        Project?        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  domainId       String?         @unique
+  domain         Domain?         @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([active, nextDate])
 }
 
 model Invoice {
@@ -114,6 +158,8 @@ model Invoice {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   transactions Transaction[]
+  milestone    Task?
+  timeEntries  TimeEntry[]
 }
 
 enum TransactionType {
@@ -165,7 +211,8 @@ model Proposal {
   prospectEmail String?
   
   title         String
-  content       Json           // Stores sections: Objective, Scope, Timeline, Pricing
+  content       Json           // Stores sections: Objective, Scope, Timeline
+  items         Json           @default("[]") // Array of { description, quantity, rate }
   status        ProposalStatus @default(DRAFT)
   
   total         Float          @default(0)
@@ -197,6 +244,7 @@ model Domain {
   expiresAt    DateTime?           // Expired Date
   
   reminderLogs DomainReminderLog[]
+  recurring    RecurringItem?
   
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt

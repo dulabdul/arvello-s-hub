@@ -5,8 +5,8 @@ import {
   getWibYearRange,
   summarizeTransactions,
   buildReportCsv,
-  buildReportPdfBytes,
 } from "../lib/services/finance/reports";
+import { buildReportPdfBytes } from "../lib/services/finance/reportPdf";
 
 test("WIB month and year boundaries convert accurately to UTC", () => {
   const dec2026 = getWibMonthRange(2026, 12);

@@ -6,6 +6,27 @@ import { X } from "lucide-react";
 
 const modalStack: string[] = [];
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+function keepFocusInside(event: KeyboardEvent, dialog: HTMLElement) {
+  const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+  if (items.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === dialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -49,10 +70,13 @@ export function Modal({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalStack[modalStack.length - 1] === modalId) {
+      if (modalStack[modalStack.length - 1] !== modalId) return;
+      if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
+        return;
       }
+      if (e.key === "Tab" && dialogRef.current) keepFocusInside(e, dialogRef.current);
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -77,36 +101,25 @@ export function Modal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto overscroll-contain p-3 sm:p-4">
+      <div className="fixed inset-0 animate-backdrop-in bg-slate-950/60" onClick={onClose} aria-hidden="true" />
 
-      {/* Centered Modal Dialog */}
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={modalId}
-        className={`relative w-full ${maxWidths[maxWidth]} max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 sm:p-6 z-10 
-          animate-in fade-in zoom-in-95 duration-200 
-          max-h-[90dvh] flex flex-col min-w-0 overflow-hidden my-auto focus:outline-none`}
+        aria-describedby={description ? `${modalId}-description` : undefined}
+        className={`relative z-10 my-auto flex max-h-[90dvh] w-full min-w-0 max-w-[calc(100vw-1.5rem)] animate-dialog-in flex-col overflow-hidden rounded-xl border border-brand-border bg-brand-surface shadow-xl focus:outline-none ${maxWidths[maxWidth]}`}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
-          <div className="flex-1 min-w-0 pr-1">
-            <h3
-              id={modalId}
-              className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 truncate"
-            >
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-brand-border px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0 flex-1">
+            <h2 id={modalId} className="break-words text-lg font-semibold text-brand-text">
               {title}
-            </h3>
+            </h2>
             {description && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+              <p id={`${modalId}-description`} className="mt-0.5 text-sm text-brand-muted">
                 {description}
               </p>
             )}
@@ -114,15 +127,14 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors active:scale-95 shrink-0"
+            className="-mr-2 -mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-brand-muted transition-colors hover:bg-brand-text/5 hover:text-brand-text active:bg-brand-text/10"
             aria-label="Tutup Modal"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Body content with smooth touch scrolling */}
-        <div className="overflow-y-auto overflow-x-hidden overscroll-contain pt-3 sm:pt-4 flex-1 min-w-0 w-full">
+        <div className="@container w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 sm:px-6">
           {children}
         </div>
       </div>

@@ -37,8 +37,8 @@ export async function GET(request: Request) {
             SELECT
               COALESCE(SUM(CASE WHEN "type" = 'INCOME' THEN "amount" ELSE 0 END), 0)::double precision AS income_total,
               COALESCE(SUM(CASE WHEN "type" = 'EXPENSE' THEN "amount" ELSE 0 END), 0)::double precision AS expense_total,
-              COALESCE(SUM(CASE WHEN "type" = 'INCOME' AND "date" >= ${monthRange.start} AND "date" < ${monthRange.endExclusive} THEN "amount" ELSE 0 END), 0)::double precision AS monthly_income_total,
-              COALESCE(SUM(CASE WHEN "type" = 'EXPENSE' AND "date" >= ${monthRange.start} AND "date" < ${monthRange.endExclusive} THEN "amount" ELSE 0 END), 0)::double precision AS monthly_expense_total
+              COALESCE(SUM(CASE WHEN "type" = 'INCOME' AND "date" >= (${monthRange.start}::timestamptz AT TIME ZONE 'UTC') AND "date" < (${monthRange.endExclusive}::timestamptz AT TIME ZONE 'UTC') THEN "amount" ELSE 0 END), 0)::double precision AS monthly_income_total,
+              COALESCE(SUM(CASE WHEN "type" = 'EXPENSE' AND "date" >= (${monthRange.start}::timestamptz AT TIME ZONE 'UTC') AND "date" < (${monthRange.endExclusive}::timestamptz AT TIME ZONE 'UTC') THEN "amount" ELSE 0 END), 0)::double precision AS monthly_expense_total
             FROM "Transaction"
             WHERE "currency" = 'IDR' AND "voidedAt" IS NULL
           ),
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
           ),
           dom_agg AS (
             SELECT
-              COUNT(*) FILTER (WHERE "expiresAt" >= ${now} AND "expiresAt" <= ${thirtyDaysLater})::int AS expiring_domains_count,
+              COUNT(*) FILTER (WHERE "expiresAt" >= (${now}::timestamptz AT TIME ZONE 'UTC') AND "expiresAt" <= (${thirtyDaysLater}::timestamptz AT TIME ZONE 'UTC'))::int AS expiring_domains_count,
               COUNT(*) FILTER (WHERE "status" IN ('PENDING', 'FAILED'))::int AS dns_issue_domains_count
             FROM "Domain"
           ),

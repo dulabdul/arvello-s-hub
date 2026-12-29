@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createDueRecurringDrafts } from "@/lib/services/billing/drafts";
 import { scheduleInvoiceReminders } from "@/lib/services/invoice/mail";
 
 export async function POST(req: Request) {
@@ -8,8 +9,10 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await scheduleInvoiceReminders(new Date());
-    return NextResponse.json({ ok: true, ...result });
+    const now = new Date();
+    const recurring = await createDueRecurringDrafts(now);
+    const result = await scheduleInvoiceReminders(now);
+    return NextResponse.json({ ok: true, ...result, ...recurring });
   } catch (error) {
     console.error("Failed to schedule invoice reminders:", error instanceof Error ? error.name : "UnknownError");
     return NextResponse.json({ error: "Failed to schedule invoice reminders" }, { status: 500 });

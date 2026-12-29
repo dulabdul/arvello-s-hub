@@ -1,47 +1,45 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Button, IconButton } from "@/components/ui/Button";
 import { Input, Select, CurrencyInput } from "@/components/ui/Input";
-import { Plus, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { toast } from "sonner";
+import { wibDate } from "@/lib/dates";
 import { CategoryManagerModal } from "./CategoryManagerModal";
 
-export function TransactionModal({ customTrigger }: { customTrigger?: React.ReactNode }) {
+export function TransactionModal({ trigger }: { trigger: (open: () => void) => React.ReactNode }) {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [type, setType] = useState("EXPENSE");
+  const [currency, setCurrency] = useState<"IDR" | "USD">("IDR");
   const [amount, setAmount] = useState<number>(0);
-  const [category, setCategory] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [selectedCategory, setCategory] = useState("");
+  const [date, setDate] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
-  
   const [categories, setCategories] = useState<string[]>([]);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const category = categories.includes(selectedCategory) ? selectedCategory : (categories[0] ?? "");
+
+  const open = useCallback(() => {
+    setDate(wibDate());
+    setIsOpen(true);
+  }, []);
 
   useEffect(() => {
-    if (isOpen && categories.length === 0) {
-      fetch("/api/finance/categories")
-        .then(res => res.json())
-        .then(data => {
-          if (data.categories) {
-            setCategories(data.categories);
-            if (!category && data.categories.length > 0) setCategory(data.categories[0]);
-          }
-        })
-        .catch(console.error);
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!category && categories.length > 0) {
-      setCategory(categories[0]);
-    }
-  }, [categories, category]);
-  
-  const router = useRouter();
+    if (!isOpen || categories.length > 0) return;
+    const controller = new AbortController();
+    fetch("/api/finance/categories", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("categories"))))
+      .then((data) => setCategories(data.categories ?? []))
+      .catch(() => {
+        if (!controller.signal.aborted) toast.error("Daftar kategori gagal dimuat. Tutup lalu buka lagi formulir ini.");
+      });
+    return () => controller.abort();
+  }, [isOpen, categories.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +51,7 @@ export function TransactionModal({ customTrigger }: { customTrigger?: React.Reac
         body: JSON.stringify({
           type,
           amount,
+          currency,
           category,
           date,
           description,
@@ -61,21 +60,19 @@ export function TransactionModal({ customTrigger }: { customTrigger?: React.Reac
       if (res.ok) {
         toast.success(
           type === "INCOME"
-            ? "Pemasukan berhasil dicatat!"
-            : "Pengeluaran berhasil dicatat!"
+            ? "Pemasukan tercatat."
+            : "Pengeluaran tercatat."
         );
         setIsOpen(false);
         setAmount(0);
-        setCategory("");
         setDescription("");
-        router.refresh(); // Refresh server component data
+        router.refresh();
       } else {
         const err = await res.json();
-        toast.error(err.error || "Gagal mencatat transaksi");
+        toast.error(err.error || "Transaksi belum tersimpan. Periksa isian, lalu coba lagi.");
       }
-    } catch (err) {
-      console.error(err);
-      toast.error("Terjadi kesalahan sistem saat mencatat transaksi");
+    } catch {
+      toast.error("Transaksi belum tersimpan. Periksa koneksi, lalu coba lagi.");
     } finally {
       setSaving(false);
     }
@@ -83,99 +80,79 @@ export function TransactionModal({ customTrigger }: { customTrigger?: React.Reac
 
   return (
     <>
-      {customTrigger ? (
-        <div onClick={() => setIsOpen(true)} className="cursor-pointer inline-flex">
-          {customTrigger}
-        </div>
-      ) : (
-        <button 
-          onClick={() => setIsOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-primary text-white rounded-full font-medium text-sm shadow-sm hover:opacity-90 transition-opacity"
-        >
-          <Plus className="w-4 h-4" /> Catat Transaksi
-        </button>
-      )}
+      {trigger(open)}
 
       <Modal
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title="Catat Transaksi"
-        description="Pemasukan atau pengeluaran manual."
+        title="Catat transaksi"
+        description="Untuk uang masuk atau keluar di luar pembayaran invoice."
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Select
-            label="Tipe Transaksi"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            options={[
-              { value: "INCOME", label: "Pemasukan (+)" },
-              { value: "EXPENSE", label: "Pengeluaran (-)" },
-            ]}
-          />
+          <div className="grid gap-4 @md:grid-cols-2">
+            <Select
+              label="Jenis"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              options={[
+                { value: "INCOME", label: "Pemasukan" },
+                { value: "EXPENSE", label: "Pengeluaran" },
+              ]}
+            />
+            <Select
+              label="Mata uang"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as "IDR" | "USD")}
+              options={[
+                { value: "IDR", label: "Rupiah (IDR)" },
+                { value: "USD", label: "Dolar AS (USD)" },
+              ]}
+            />
+          </div>
           <CurrencyInput
-            label="Nominal (Rp)"
+            key={currency}
+            label="Nominal"
             required
+            prefix={currency === "USD" ? "$" : "Rp"}
+            allowDecimal={currency === "USD"}
             value={amount}
             onChange={setAmount}
           />
-          
+
           <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Select
-                label="Kategori"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                options={categories.map(c => ({ value: c, label: c }))}
-              />
-            </div>
-            <button
-              type="button"
+            <Select
+              label="Kategori"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              options={categories.map((c) => ({ value: c, label: c }))}
+            />
+            <IconButton
+              label="Kelola Kategori"
               onClick={() => setIsCategoryModalOpen(true)}
-              className="h-10 w-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-brand-surface border border-brand-border text-brand-muted hover:text-brand-text hover:bg-brand-bg/80 transition-colors active:scale-95"
-              title="Kelola Kategori"
-              aria-label="Kelola Kategori"
+              className="border border-brand-border md:h-11 md:w-11"
             >
-              <Settings2 className="w-5 h-5" />
-            </button>
+              <Settings2 className="h-5 w-5" aria-hidden="true" />
+            </IconButton>
           </div>
 
+          <Input label="Tanggal" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
           <Input
-            label="Tanggal"
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          <Input
-            label="Keterangan (Opsional)"
-            placeholder="Catatan tambahan"
+            label="Keterangan (opsional)"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 sm:gap-2 pt-4 border-t border-brand-border/60">
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => setIsOpen(false)} 
-              disabled={saving}
-              className="w-full sm:w-auto h-11 sm:h-10 text-sm font-medium"
-            >
+          <div className="flex flex-col-reverse gap-2.5 border-t border-brand-border pt-4 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={saving}>
               Batal
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              loading={saving}
-              loadingText="Menyimpan..."
-              className="w-full sm:w-auto h-11 sm:h-10 text-sm font-semibold"
-            >
-              {type === "INCOME" ? "Catat Pemasukan" : "Catat Pengeluaran"}
+            <Button type="submit" loading={saving} loadingText="Menyimpan..." disabled={!amount || !category}>
+              {type === "INCOME" ? "Catat pemasukan" : "Catat pengeluaran"}
             </Button>
           </div>
         </form>
       </Modal>
 
-      <CategoryManagerModal 
+      <CategoryManagerModal
         categories={categories}
         setCategories={setCategories}
         isOpen={isCategoryModalOpen}

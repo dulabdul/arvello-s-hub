@@ -19,6 +19,7 @@ export class ProposalError extends Error {
 const publicProposalSelect = {
   title: true,
   content: true,
+  items: true,
   status: true,
   total: true,
   currency: true,

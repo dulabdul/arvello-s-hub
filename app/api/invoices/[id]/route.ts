@@ -1,12 +1,8 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { requireSession } from "@/lib/auth";
-import { deleteInvoice, setInvoiceStatus } from "@/lib/services/invoice/payment";
+import { draftContentSchema, statusSchema } from "@/lib/services/invoice/input";
+import { deleteInvoice, setInvoiceStatus, updateDraftInvoice } from "@/lib/services/invoice/payment";
 import { invoiceResponse, paymentFailure } from "@/lib/services/invoice/response";
-
-const updateStatusSchema = z.object({
-  status: z.enum(["DRAFT", "SENT", "UNPAID", "PAID", "OVERDUE"]),
-});
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -15,8 +11,11 @@ export async function PUT(request: Request, { params }: Context) {
   if (denied) return denied;
   try {
     const { id } = await params;
-    const { status } = updateStatusSchema.parse(await request.json());
-    return NextResponse.json(invoiceResponse(await setInvoiceStatus(id, status)));
+    const body = await request.json();
+    const invoice = body && "items" in body
+      ? await updateDraftInvoice(id, draftContentSchema.parse(body))
+      : await setInvoiceStatus(id, statusSchema.parse(body).status);
+    return NextResponse.json(invoiceResponse(invoice));
   } catch (error) {
     return paymentFailure(error);
   }

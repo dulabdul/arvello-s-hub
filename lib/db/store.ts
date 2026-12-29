@@ -5,7 +5,7 @@ export interface ClientData {
   id: string;
   name: string;
   company?: string | null;
-  email: string;
+  email: string | null;
   phone?: string | null;
   leadSource?: string | null;
   notes?: string | null;
@@ -22,9 +22,10 @@ export interface ProjectData {
   status: ProjectStatus;
   contractType: ContractType;
   value: number;
+  hourlyRate?: number | null;
   startDate?: string | null;
   deadline?: string | null;
-  currency?: string;
+  currency: string;
   isPublished?: boolean;
   publicSummary?: string | null;
   stack?: string[];
@@ -47,7 +48,8 @@ export interface InvoiceData {
   clientId: string;
   clientName: string;
   clientCompany?: string | null;
-  clientEmail: string;
+  clientEmail: string | null;
+  clientPhone?: string | null;
   projectId: string;
   projectName: string;
   items: InvoiceItem[];

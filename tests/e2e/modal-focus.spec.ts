@@ -11,7 +11,7 @@ test.describe("Modal keyboard focus & stacked modal isolation", () => {
     // 1. TransactionModal via MobileNav '+' button + nested CategoryManagerModal Escape behavior
     await page.goto("/");
     const mobileNav = page.locator("nav").last();
-    await mobileNav.locator('[aria-label="Catat Transaksi Cepat"]').click();
+    await mobileNav.locator('[aria-label="Catat transaksi"]').click();
     const txDialog = page.getByRole("dialog").first();
     await expect(txDialog).toBeVisible();
 
@@ -25,7 +25,7 @@ test.describe("Modal keyboard focus & stacked modal isolation", () => {
     }
     await expect(nominalInput).toHaveValue("125.000");
 
-    const descInput = txDialog.getByPlaceholder("Catatan tambahan");
+    const descInput = txDialog.getByLabel("Keterangan (opsional)");
     await descInput.click();
     for (const ch of "Biaya Server") {
       await page.keyboard.type(ch, { delay: 10 });
@@ -62,7 +62,7 @@ test.describe("Modal keyboard focus & stacked modal isolation", () => {
     await page.locator("header button", { hasText: /Buat/i }).click();
     const createInvDialog = page.getByRole("dialog");
     await expect(createInvDialog).toBeVisible();
-    const itemDesc = createInvDialog.getByPlaceholder(/Deskripsi item/i).first();
+    const itemDesc = createInvDialog.getByLabel("Pekerjaan").first();
     await itemDesc.click();
     await itemDesc.fill("");
     for (const ch of "Desain UI") {
